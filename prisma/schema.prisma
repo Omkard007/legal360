@@ -1,0 +1,498 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ADVOCATE
+  CLIENT
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CaseType {
+  CIVIL
+  CRIMINAL
+  FAMILY
+  PROPERTY
+  CORPORATE
+  CONSUMER
+  LABOUR
+  OTHER
+}
+
+enum CaseStatus {
+  DRAFT
+  ACTIVE
+  PENDING
+  ON_HOLD
+  CLOSED
+  ARCHIVED
+}
+
+enum CasePriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum DocumentCategory {
+  COURT_ORDER
+  JUDGMENT
+  PETITION
+  FIR
+  AFFIDAVIT
+  AGREEMENT
+  LEGAL_NOTICE
+  EVIDENCE
+  BAIL_APPLICATION
+  OTHER
+}
+
+enum DocumentProcessingStatus {
+  UPLOADED
+  EXTRACTING
+  EXTRACTED
+  ANALYZING
+  REVIEW_REQUIRED
+  COMPLETED
+  FAILED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  APPROVED
+  REJECTED
+}
+
+enum HearingStatus {
+  SCHEDULED
+  COMPLETED
+  ADJOURNED
+  CANCELLED
+}
+
+enum TimelineEventCategory {
+  FILING
+  HEARING
+  ORDER
+  DOCUMENT
+  DEADLINE
+  EVIDENCE
+  GENERAL
+}
+
+enum TimelineSourceType {
+  MANUAL
+  AI_APPROVED
+}
+
+enum ReminderType {
+  HEARING
+  DOCUMENT_SUBMISSION
+  DEADLINE
+  FOLLOW_UP
+}
+
+enum NotificationType {
+  HEARING_REMINDER
+  DEADLINE_REMINDER
+  DOCUMENT_SHARED
+  ANALYSIS_READY
+  CASE_UPDATE
+  ACCOUNT_APPROVAL
+  INVITATION
+  SYSTEM
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+model User {
+  id                  String        @id @default(cuid())
+  clerkId             String        @unique
+  email               String        @unique
+  fullName            String
+  imageUrl            String?       @db.Text
+  role                Role          @default(CLIENT)
+  accountStatus       AccountStatus @default(ACTIVE)
+  onboardingCompleted Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  advocateProfile         AdvocateProfile?
+  clientProfile           ClientProfile?
+  ownedCases              Case[]             @relation("AdvocateCases")
+  caseAssignments         CaseClient[]       @relation("ClientAssignments")
+  assignedClientsCreated  CaseClient[]       @relation("AssignedByAdvocate")
+  clientContacts          ClientContact[]    @relation("AdvocateClientContacts")
+  linkedClientContacts    ClientContact[]    @relation("LinkedClientUser")
+  uploadedDocuments       Document[]         @relation("UploadedDocuments")
+  documentSharesCreated   DocumentShare[]    @relation("SharedByUser")
+  documentSharesReceived  DocumentShare[]    @relation("SharedToClient")
+  reviewedAnalyses        DocumentAnalysis[] @relation("ReviewedAnalyses")
+  hearingsCreated         Hearing[]          @relation("CreatedHearings")
+  timelineEventsCreated   TimelineEvent[]    @relation("CreatedTimelineEvents")
+  reminders               Reminder[]
+  notifications           Notification[]
+  invitationsSent         Invitation[]       @relation("SentInvitations")
+  invitationsAccepted     Invitation[]       @relation("AcceptedInvitations")
+  auditLogs               AuditLog[]
+
+  @@index([role, accountStatus])
+  @@index([createdAt])
+}
+
+model AdvocateProfile {
+  id                 String         @id @default(cuid())
+  userId             String         @unique
+  barCouncilNumber   String         @unique
+  practiceArea       String
+  experience         Int
+  contactInformation String
+  officeAddress      String?        @db.Text
+  approvalStatus     ApprovalStatus @default(PENDING)
+  approvedAt         DateTime?
+  approvedBy         String?
+  rejectionReason    String?        @db.Text
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([approvalStatus])
+}
+
+model ClientProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  contactInformation String
+  address            String?  @db.Text
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ClientContact {
+  id           String   @id @default(cuid())
+  advocateId   String
+  fullName     String
+  email        String
+  phone        String?
+  address      String?  @db.Text
+  notes        String?  @db.Text
+  linkedUserId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  advocate    User         @relation("AdvocateClientContacts", fields: [advocateId], references: [id], onDelete: Cascade)
+  linkedUser  User?        @relation("LinkedClientUser", fields: [linkedUserId], references: [id], onDelete: SetNull)
+  invitations Invitation[]
+
+  @@unique([advocateId, email])
+  @@index([advocateId])
+  @@index([linkedUserId])
+}
+
+model Case {
+  id                 String       @id @default(cuid())
+  caseCode           String       @unique
+  officialCaseNumber String?
+  title              String
+  caseType           CaseType
+  description        String       @db.Text
+  courtName          String
+  jurisdiction       String?
+  filingDate         DateTime?
+  status             CaseStatus   @default(ACTIVE)
+  priority           CasePriority @default(MEDIUM)
+  advocateId         String
+  opposingParty      String?
+  notesEncrypted     String?      @db.LongText
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  advocate       User            @relation("AdvocateCases", fields: [advocateId], references: [id], onDelete: Cascade)
+  clients        CaseClient[]
+  documents      Document[]
+  hearings       Hearing[]
+  timelineEvents TimelineEvent[]
+  reminders      Reminder[]
+  invitations    Invitation[]
+  searchEntries  CaseSearchIndex[]
+
+  @@index([advocateId, status])
+  @@index([advocateId, caseType])
+  @@index([filingDate])
+  @@index([createdAt])
+  @@fulltext([title, officialCaseNumber, description, courtName])
+}
+
+model CaseClient {
+  id           String   @id @default(cuid())
+  caseId       String
+  clientUserId String
+  assignedBy   String
+  assignedAt   DateTime @default(now())
+
+  case       Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  client     User @relation("ClientAssignments", fields: [clientUserId], references: [id], onDelete: Cascade)
+  assignedUser User @relation("AssignedByAdvocate", fields: [assignedBy], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, clientUserId])
+  @@index([clientUserId])
+  @@index([caseId])
+}
+
+model Document {
+  id               String                   @id @default(cuid())
+  documentCode     String                   @unique
+  caseId           String
+  uploadedBy       String
+  originalFileName String
+  storagePath      String                   @unique
+  mimeType         String
+  fileSize         Int
+  category         DocumentCategory         @default(OTHER)
+  processingStatus DocumentProcessingStatus @default(UPLOADED)
+  pageCount        Int?
+  deletedAt        DateTime?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+
+  case           Case              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  uploader       User              @relation("UploadedDocuments", fields: [uploadedBy], references: [id], onDelete: Cascade)
+  shares         DocumentShare[]
+  analysis       DocumentAnalysis?
+  timelineEvents TimelineEvent[]
+  searchEntry    CaseSearchIndex?
+
+  @@index([caseId, deletedAt])
+  @@index([uploadedBy])
+  @@index([processingStatus])
+  @@index([category])
+  @@fulltext([originalFileName])
+}
+
+model DocumentShare {
+  id           String    @id @default(cuid())
+  documentId   String
+  clientUserId String
+  sharedBy     String
+  canDownload  Boolean   @default(true)
+  shareSummary Boolean   @default(false)
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  client     User     @relation("SharedToClient", fields: [clientUserId], references: [id], onDelete: Cascade)
+  sharedUser User     @relation("SharedByUser", fields: [sharedBy], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, clientUserId])
+  @@index([clientUserId, revokedAt])
+  @@index([documentId, revokedAt])
+}
+
+model DocumentAnalysis {
+  id                     String                   @id @default(cuid())
+  documentId             String                   @unique
+  extractedTextEncrypted String?                  @db.LongText
+  summary                String?                  @db.Text
+  structuredAnalysis     Json?
+  advocateEditedAnalysis Json?
+  processingStatus       DocumentProcessingStatus @default(UPLOADED)
+  verificationStatus     VerificationStatus       @default(UNVERIFIED)
+  reviewedBy             String?
+  reviewedAt             DateTime?
+  verificationNotes      String?                  @db.Text
+  modelIdentifier        String?
+  promptVersion          String?
+  errorCode              String?
+  errorMessage           String?                  @db.Text
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  reviewer User?    @relation("ReviewedAnalyses", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@index([verificationStatus])
+  @@index([processingStatus])
+}
+
+model Hearing {
+  id              String        @id @default(cuid())
+  caseId          String
+  createdBy       String
+  courtName       String
+  hearingDate     DateTime
+  hearingTime     String?
+  purpose         String
+  notesEncrypted  String?       @db.LongText
+  status          HearingStatus @default(SCHEDULED)
+  visibleToClient Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  case      Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  creator   User       @relation("CreatedHearings", fields: [createdBy], references: [id], onDelete: Cascade)
+  reminders Reminder[]
+
+  @@index([caseId, hearingDate])
+  @@index([hearingDate, status])
+}
+
+model TimelineEvent {
+  id               String                @id @default(cuid())
+  caseId           String
+  createdBy        String
+  sourceDocumentId String?
+  title            String
+  description      String                @db.Text
+  eventDate        DateTime
+  category         TimelineEventCategory @default(GENERAL)
+  sourceType       TimelineSourceType    @default(MANUAL)
+  visibleToClient  Boolean               @default(false)
+  sourceReference  String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  case           Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  creator        User      @relation("CreatedTimelineEvents", fields: [createdBy], references: [id], onDelete: Cascade)
+  sourceDocument Document? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+
+  @@index([caseId, eventDate])
+  @@index([caseId, visibleToClient])
+}
+
+model Reminder {
+  id           String       @id @default(cuid())
+  userId       String
+  caseId       String?
+  hearingId    String?
+  title        String
+  description  String?      @db.Text
+  reminderType ReminderType @default(DEADLINE)
+  dueDate      DateTime
+  offsetDays   Int          @default(1)
+  isCompleted  Boolean      @default(false)
+  completedAt  DateTime?
+  notifiedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  case    Case?    @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  hearing Hearing? @relation(fields: [hearingId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isCompleted, dueDate])
+  @@index([dueDate, notifiedAt])
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  type        NotificationType @default(SYSTEM)
+  title       String
+  message     String           @db.Text
+  targetUrl   String?
+  isRead      Boolean          @default(false)
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, isRead, createdAt])
+}
+
+model Invitation {
+  id               String           @id @default(cuid())
+  advocateId       String
+  clientContactId  String?
+  caseId           String?
+  email            String
+  tokenHash        String           @unique
+  status           InvitationStatus @default(PENDING)
+  expiresAt        DateTime
+  acceptedByUserId String?
+  acceptedAt       DateTime?
+  createdAt        DateTime         @default(now())
+
+  advocate      User           @relation("SentInvitations", fields: [advocateId], references: [id], onDelete: Cascade)
+  clientContact ClientContact? @relation(fields: [clientContactId], references: [id], onDelete: SetNull)
+  case          Case?          @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  acceptedBy    User?          @relation("AcceptedInvitations", fields: [acceptedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([advocateId, status])
+  @@index([email, status])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([resourceType, resourceId])
+  @@index([createdAt])
+}
+
+model CaseSearchIndex {
+  id                String   @id @default(cuid())
+  caseId            String
+  documentId        String?  @unique
+  advocateId        String
+  title             String
+  caseNumber        String?
+  courtName         String?
+  caseType          String
+  caseStatus        String
+  documentCategory  String?
+  approvedSummary   String?  @db.Text
+  legalSections     String?  @db.Text
+  searchableContent String?  @db.LongText
+  updatedAt         DateTime @updatedAt
+
+  case     Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  document Document? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([advocateId])
+  @@index([caseId])
+  @@fulltext([title, caseNumber, courtName, approvedSummary, legalSections, searchableContent])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
