@@ -13,7 +13,7 @@ export function WobbleUnderline({
   className?: string;
   coralText?: boolean;
 }) {
-  const filterId = useId();
+  const filterId = useId().replace(/:/g, "");
   return (
     <span
       className={cn(
@@ -76,53 +76,70 @@ export function WobbleCircle({
   children: React.ReactNode;
   className?: string;
 }) {
-  const filterId = useId();
+  const filterId = useId().replace(/:/g, "");
   return (
-    <span className={cn("relative inline-block px-1.5 text-ink", className)}>
+    <span className={cn("relative inline-block px-[0.22em] text-ink", className)}>
       <span className="relative z-10">{children}</span>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute select-none z-0 -inset-x-3 -inset-y-2 -rotate-2"
+        className="pointer-events-none absolute select-none z-0 -inset-x-[0.42em] -inset-y-[0.28em] -rotate-[8deg]"
       >
         <svg
           className="w-full h-full overflow-visible"
-          viewBox="0 0 200 90"
+          viewBox="0 0 180 86"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           preserveAspectRatio="none"
         >
           <defs>
-            <filter id={filterId} x="-10%" y="-10%" width="120%" height="120%">
+            <filter id={filterId} x="-8%" y="-8%" width="116%" height="116%">
               <feTurbulence
                 type="fractalNoise"
-                baseFrequency="0.02"
+                baseFrequency="0.035"
                 numOctaves="2"
                 result="noise"
               />
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="noise"
-                scale="2"
+                scale="1.6"
                 xChannelSelector="R"
                 yChannelSelector="G"
               />
             </filter>
           </defs>
           <motion.path
-            d="M 152 16 C 178 24, 192 42, 186 60 C 178 78, 140 85, 98 84 C 56 83, 14 74, 8 50 C 3 26, 45 10, 96 9 C 134 8, 165 14, 174 28"
+            d="M46 14 C78 6, 132 8, 154 28 C176 48, 168 70, 124 76 C78 82, 22 74, 12 50 C4 28, 22 16, 48 18"
             stroke="#FF5C55"
-            strokeWidth="6.5"
+            strokeWidth="5.5"
             strokeLinecap="round"
             strokeLinejoin="round"
             filter={`url(#${filterId})`}
             initial={{ pathLength: 0 }}
             whileInView={{ pathLength: 1 }}
             viewport={{ once: true, margin: "-40px" }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
+            transition={{ duration: 0.75, ease: "easeOut" }}
           />
         </svg>
       </span>
     </span>
+  );
+}
+
+/** Charcoal arches that sit under the marketing header, matching the reference edge. */
+export function ScallopEdge() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 overflow-hidden sm:gap-3"
+    >
+      {Array.from({ length: 12 }).map((_, index) => (
+        <span
+          key={index}
+          className="h-7 w-[9%] shrink-0 rounded-b-[999px] bg-ink sm:h-9"
+        />
+      ))}
+    </div>
   );
 }
 

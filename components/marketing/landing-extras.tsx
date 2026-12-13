@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   ChevronDown,
   FileSearch,
   Lock,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { WobbleUnderline } from "@/components/shared/hand-drawn";
+import { InkArrowLink } from "@/components/marketing/ink-arrow-link";
 
 const ROLES = [
   {
@@ -363,16 +363,12 @@ export function FinalCtaSection() {
           every legal milestone verifiable and organized.
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-          <Link
-            href="/sign-up"
-            className="group inline-flex items-center gap-2.5 px-8 py-4 rounded-[10px] bg-coral text-white text-lg font-extrabold shadow-coral-cta hover:bg-coral-hover transition-all"
-          >
-            <span>Get Started</span>
-            <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
-          </Link>
+          <InkArrowLink href="/sign-up" className="px-7 py-4 text-base">
+            Get Started
+          </InkArrowLink>
           <Link
             href="/contact"
-            className="inline-flex items-center px-8 py-4 rounded-[10px] border-2 border-ink text-ink text-lg font-bold hover:bg-ink/5 transition-all"
+            className="inline-flex items-center px-7 py-4 rounded-[12px] border-2 border-ink text-ink text-base font-semibold hover:bg-ink/5 transition-all"
           >
             Contact Us
           </Link>

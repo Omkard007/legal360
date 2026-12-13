@@ -15,7 +15,8 @@
   --accent-coral: #FF5C55;
   --accent-coral-hover: #E94B44;
   --accent-coral-ink: #CC302B;
-  --accent-coral-tint: rgba(255, 92, 85, 0.12);
+  --accent-coral-tint: rgba(255, 92, 85, 0.14);
+  --accent-coral-row: #FFF1EF;
 
   --border-line: #DCD8CF;
   --border-line-dark: #52504B;
@@ -45,6 +46,7 @@
   --color-coral-hover: var(--accent-coral-hover);
   --color-coral-ink: var(--accent-coral-ink);
   --color-coral-tint: var(--accent-coral-tint);
+  --color-coral-row: var(--accent-coral-row);
 
   --color-line: var(--border-line);
   --color-line-dark: var(--border-line-dark);

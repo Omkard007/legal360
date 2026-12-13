@@ -2,390 +2,178 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
-  Clock,
   FileSearch,
-  Pause,
-  Play,
+  FolderKanban,
   Scale,
   ShieldCheck,
 } from "lucide-react";
-import { WobbleUnderline, CoralHighlight } from "@/components/shared/hand-drawn";
+import { WobbleUnderline } from "@/components/shared/hand-drawn";
 import { cn } from "@/lib/utils/cn";
 
-interface PreviewSlide {
-  id: string;
-  windowTitle: string;
-  footerNote: string;
-}
+const METRICS = [
+  { icon: FolderKanban, label: "Active matters", value: "18" },
+  { icon: CalendarClock, label: "Hearings this week", value: "4" },
+  { icon: FileSearch, label: "Documents in review", value: "2" },
+  { icon: Scale, label: "Next hearing (IST)", value: "16 Dec" },
+];
 
-const SLIDES: PreviewSlide[] = [
-  {
-    id: "workspace",
-    windowTitle: "Case Workspace — L360-2026-A41B",
-    footerNote: "Civil Writ Petition · High Court of Delhi",
-  },
-  {
-    id: "intelligence",
-    windowTitle: "AI Extraction — Interim_Order.pdf",
-    footerNote: "Structured JSON validated · Awaiting Advocate Review",
-  },
-  {
-    id: "schedule",
-    windowTitle: "Hearings & Deadline Reminders (IST)",
-    footerNote: "Asia/Kolkata timezone · Automated due-date checks",
-  },
+const WORKFLOW_STEPS = [
+  { code: "01", label: "Case indexed & encrypted" },
+  { code: "02", label: "Text extracted via OCR" },
+  { code: "03", label: "Advocate verification" },
+  { code: "04", label: "Timeline & hearing alerts" },
 ];
 
 export function HeroSection() {
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const [active, setActive] = useState(2);
 
   useEffect(() => {
-    if (paused) return;
-    const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % SLIDES.length);
-    }, 5200);
-    return () => clearInterval(timer);
-  }, [paused]);
-
-  const current = SLIDES[activeSlide];
+    if (reduceMotion) return;
+    const timer = window.setInterval(() => {
+      setActive((current) => (current + 1) % WORKFLOW_STEPS.length);
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, [reduceMotion]);
 
   return (
     <section
       aria-label="Hero"
-      className="relative pt-10 sm:pt-16 lg:pt-20 pb-16 sm:pb-24 overflow-hidden bg-paper paper-grain"
+      className="relative bg-paper py-16 sm:py-22 lg:py-26 border-b border-line"
     >
-      {/* Subtle organic background shapes echoing reference */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -z-0 -top-16 -left-24 w-[480px] h-[380px] sm:w-[700px] sm:h-[520px] opacity-80"
-      >
-        <svg viewBox="0 0 800 600" fill="none" className="w-full h-full -rotate-3">
-          <path
-            d="M 60 480 C 120 180, 420 50, 720 120 C 650 320, 480 520, 200 550 C 110 560, 40 540, 60 480 Z"
-            fill="rgba(255, 92, 85, 0.08)"
-          />
-        </svg>
-      </div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -z-0 top-1/3 -right-24 w-[460px] h-[340px] sm:w-[680px] sm:h-[440px]"
-      >
-        <svg viewBox="0 0 800 400" fill="none" className="w-full h-full -rotate-6">
-          <path
-            d="M 40 320 C 180 120, 440 80, 760 220 C 660 360, 380 380, 40 320 Z"
-            fill="rgba(57, 57, 57, 0.05)"
-          />
-        </svg>
-      </div>
+      <div className="mx-auto grid max-w-container grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: "easeOut" }}
+          className="lg:col-span-6 space-y-6"
+        >
+          <p className="text-[11px] font-mono font-bold uppercase tracking-[0.16em] text-coral-ink">
+            Legal Case &amp; Document Intelligence
+          </p>
 
-      <div className="max-w-container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-          {/* Left Editorial Column */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: "easeOut" }}
-            className="lg:col-span-7 space-y-6 sm:space-y-8 text-left"
-          >
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] border border-line bg-card/80 text-xs font-mono font-semibold text-ink-soft">
-              <Scale className="w-3.5 h-3.5 text-coral-ink" />
-              <span>AI-Powered Legal Case &amp; Document Intelligence</span>
-            </div>
+          <h1 className="text-4xl font-extrabold leading-[1.06] tracking-[-0.035em] text-ink sm:text-5xl lg:text-[56px]">
+            Manage Legal Cases.
+            <br />
+            Understand Documents.
+            <br />
+            <WobbleUnderline coralText>Stay Ahead.</WobbleUnderline>
+          </h1>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[66px] font-extrabold tracking-[-0.035em] leading-[1.04] text-ink">
-              Manage Legal Cases.
-              <br />
-              Understand Documents.
-              <br />
-              <WobbleUnderline coralText>Stay Ahead.</WobbleUnderline>
-            </h1>
+          <p className="max-w-xl text-base leading-relaxed text-ink-soft sm:text-lg">
+            Legal360 brings case management, intelligent document analysis, and
+            hearing tracking together in one structured workspace. AI extractions
+            remain marked unverified until reviewed by an advocate.
+          </p>
 
-            <p className="text-base sm:text-xl text-ink-soft leading-relaxed max-w-2xl font-normal">
-              Legal360 brings case management, intelligent document analysis and
-              hearing tracking together in one organized workspace, helping
-              legal professionals focus on what matters.
-            </p>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 pt-1">
+            <Link
+              href="/sign-up"
+              className="group inline-flex items-center justify-center gap-2 rounded-[10px] bg-ink px-7 py-3.5 text-sm font-bold uppercase tracking-[0.06em] text-paper transition-colors hover:bg-ink-deep"
+            >
+              <span>Get Started</span>
+              <ArrowRight className="h-4 w-4 text-coral transition-transform duration-150 group-hover:translate-x-0.5" />
+            </Link>
+            <Link
+              href="/features"
+              className="inline-flex items-center justify-center rounded-[10px] border border-ink px-7 py-3.5 text-sm font-bold uppercase tracking-[0.06em] text-ink transition-colors hover:bg-ink/5"
+            >
+              Explore Features
+            </Link>
+          </div>
+        </motion.div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-1">
-              <Link
-                href="/sign-up"
-                className="group inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-[10px] bg-coral text-white text-lg font-extrabold shadow-coral-cta hover:bg-coral-hover active:scale-[0.98] transition-all duration-150"
-              >
-                <span>Get Started</span>
-                <ArrowRight className="w-5 h-5 transition-transform duration-150 group-hover:translate-x-1" />
-              </Link>
-              <Link
-                href="/features"
-                className="inline-flex items-center justify-center px-8 py-4 rounded-[10px] bg-transparent text-ink text-lg font-bold border-2 border-ink hover:bg-ink/5 active:scale-[0.98] transition-all duration-150"
-              >
-                Explore Features
-              </Link>
-            </div>
-          </motion.div>
-
-          {/* Right Layered Interactive Preview */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.1, ease: "easeOut" }}
-            className="lg:col-span-5 flex justify-center"
-          >
-            <div className="relative w-full max-w-[470px] mx-auto py-6 sm:py-10 select-none">
-              {/* Background Left Layered Panel */}
-              <div
-                aria-hidden="true"
-                className="hidden sm:block absolute -left-7 top-3 w-[90%] -rotate-3 pointer-events-none z-0 opacity-60"
-              >
-                <div className="rounded-[18px] border border-line bg-card shadow-card overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-line bg-paper/90">
-                    <div className="flex items-center space-x-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-line" />
-                      <span className="w-2.5 h-2.5 rounded-full bg-line" />
-                      <span className="w-2.5 h-2.5 rounded-full bg-line" />
-                    </div>
-                    <span className="text-[11px] font-mono text-ink-muted">
-                      Case Timeline
-                    </span>
-                    <span className="w-8" />
-                  </div>
-                  <div className="p-4 space-y-2 text-xs text-ink-soft">
-                    <div className="flex justify-between">
-                      <span>Petition Filed</span>
-                      <span className="font-mono">14 Sep 2026</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Notice Issued</span>
-                      <span className="font-mono">29 Sep 2026</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Interim Order Verified</span>
-                      <span className="font-mono text-coral-ink font-semibold">
-                        Approved
-                      </span>
-                    </div>
-                  </div>
-                </div>
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.06, ease: "easeOut" }}
+          className="lg:col-span-6"
+        >
+          <div className="mx-auto w-full max-w-[540px] space-y-4">
+            <article
+              aria-label="Case workspace summary"
+              className="rounded-[14px] border border-line bg-card shadow-card overflow-hidden"
+            >
+              <div className="flex items-center justify-between border-b border-line bg-paper/70 px-4 py-3">
+                <span className="font-mono text-xs font-semibold text-ink">
+                  L360-2026-C104 · Matter Dossier
+                </span>
+                <span className="rounded-[6px] border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  Active
+                </span>
               </div>
 
-              {/* Background Right Layered Panel */}
-              <div
-                aria-hidden="true"
-                className="hidden sm:block absolute -right-6 bottom-2 w-[88%] rotate-2 pointer-events-none z-0 opacity-65"
-              >
-                <div className="rounded-[18px] border border-line bg-ink text-paper shadow-card-dark overflow-hidden">
-                  <div className="px-4 py-3 border-b border-line-dark flex items-center justify-between">
-                    <span className="text-[11px] font-mono text-paper/70">
-                      Deadline Reminders
-                    </span>
-                    <span className="w-2 h-2 rounded-full bg-coral" />
-                  </div>
-                  <div className="p-4 space-y-2 text-xs">
-                    <div className="flex justify-between text-paper/80">
-                      <span>Written Statement Due</span>
-                      <span className="font-mono text-coral font-bold">
-                        In 2 days
+              <ul className="divide-y divide-line/70 px-4 py-2 sm:px-5">
+                {METRICS.map((metric) => {
+                  const Icon = metric.icon;
+                  return (
+                    <li
+                      key={metric.label}
+                      className="flex items-center justify-between gap-3 py-3"
+                    >
+                      <span className="flex min-w-0 items-center gap-3 text-sm text-ink">
+                        <Icon className="h-4 w-4 shrink-0 text-ink-soft" />
+                        <span className="truncate">{metric.label}</span>
                       </span>
-                    </div>
-                    <div className="flex justify-between text-paper/80">
-                      <span>Reply Affidavit Filing</span>
-                      <span className="font-mono">19 Dec 2026</span>
-                    </div>
-                  </div>
-                </div>
+                      <span className="font-mono text-sm font-bold text-ink">
+                        {metric.value}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </article>
+
+            <aside
+              aria-label="Verification workflow"
+              className="rounded-[14px] border border-line bg-card p-4 shadow-sm"
+            >
+              <div className="mb-2.5 flex items-center justify-between">
+                <p className="text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-ink-muted">
+                  Document Verification Pipeline
+                </p>
+                <span className="text-[11px] font-mono text-coral-ink font-semibold">
+                  Human-in-the-loop
+                </span>
               </div>
-
-              {/* Foreground Interactive Window */}
-              <div className="relative z-10 w-full rounded-[18px] border border-line bg-card shadow-window overflow-hidden">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-line bg-paper/90">
-                  <div className="flex items-center space-x-1.5" aria-hidden="true">
-                    <div className="w-2.5 h-2.5 rounded-full bg-line border border-line" />
-                    <div className="w-2.5 h-2.5 rounded-full bg-line border border-line" />
-                    <div className="w-2.5 h-2.5 rounded-full bg-line border border-line" />
-                  </div>
-                  <span className="text-xs font-mono font-medium text-ink-muted truncate max-w-[230px] text-center">
-                    {current.windowTitle}
-                  </span>
-                  <div className="min-w-[36px] flex justify-end">
-                    <span className="w-2 h-2 rounded-full bg-coral animate-pulse" />
-                  </div>
-                </div>
-
-                <div className="p-5 sm:p-6 min-h-[250px] flex flex-col justify-between">
-                  <AnimatePresence mode="wait">
-                    {activeSlide === 0 && (
-                      <motion.div
-                        key="slide-0"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.22 }}
-                        className="divide-y divide-line/70 text-xs sm:text-sm"
-                      >
-                        <div className="flex items-center justify-between py-2.5">
-                          <span className="text-ink-soft">Active cases</span>
-                          <span className="font-bold font-mono text-ink">
-                            18 Matters
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between py-2.5">
-                          <span className="text-ink-soft">Upcoming hearings</span>
-                          <span className="font-bold font-mono text-ink">
-                            4 This Week
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between py-2.5">
-                          <span className="text-ink-soft">Document analysis status</span>
-                          <span className="font-bold font-mono text-coral-ink">
-                            2 Review Required
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between pt-3 pb-1">
-                          <span className="font-semibold text-ink">
-                            Next hearing
-                          </span>
-                          <CoralHighlight className="font-mono font-extrabold text-sm sm:text-base text-ink">
-                            16 Dec · 10:30 AM IST
-                          </CoralHighlight>
-                        </div>
-                      </motion.div>
-                    )}
-
-                    {activeSlide === 1 && (
-                      <motion.div
-                        key="slide-1"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.22 }}
-                        className="space-y-3 text-xs sm:text-sm"
-                      >
-                        <div className="flex items-center justify-between pb-2 border-b border-line/70">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                            <FileSearch className="w-4 h-4 text-coral-ink" />
-                            Extracted Legal Information
-                          </span>
-                          <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-900 font-mono text-[11px]">
-                            Unverified AI
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          <div className="flex justify-between">
-                            <span className="text-ink-soft">Court</span>
-                            <span className="font-semibold text-ink">
-                              High Court of Delhi
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-ink-soft">Sections</span>
-                            <span className="font-mono font-semibold text-ink">
-                              Sec. 9, Arbitration Act
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-ink-soft">Source Ref</span>
-                            <span className="font-mono text-coral-ink font-semibold">
-                              Page 3, Para 11
-                            </span>
-                          </div>
-                        </div>
-                        <div className="pt-2 flex items-center justify-between border-t border-line/70">
-                          <span className="text-ink-soft">Advocate verification</span>
-                          <span className="inline-flex items-center gap-1 font-bold text-emerald-700 text-xs">
-                            <ShieldCheck className="w-4 h-4" />
-                            Required before timeline sync
-                          </span>
-                        </div>
-                      </motion.div>
-                    )}
-
-                    {activeSlide === 2 && (
-                      <motion.div
-                        key="slide-2"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.22 }}
-                        className="space-y-2.5 text-xs sm:text-sm"
-                      >
-                        <div className="flex items-center justify-between pb-2 border-b border-line/70">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                            <CalendarClock className="w-4 h-4 text-coral-ink" />
-                            Hearing &amp; Deadline Tracker
-                          </span>
-                          <span className="font-mono text-[11px] text-ink-muted">
-                            IST
-                          </span>
-                        </div>
-                        <div className="p-2.5 rounded-[10px] bg-paper border border-line flex items-center justify-between">
-                          <div>
-                            <p className="font-semibold text-ink">
-                              Arguments on Interim Stay
-                            </p>
-                            <p className="text-[11px] text-ink-muted">
-                              Court Room 14 · 1 day reminder active
-                            </p>
-                          </div>
-                          <Clock className="w-4 h-4 text-coral-ink shrink-0" />
-                        </div>
-                        <div className="p-2.5 rounded-[10px] bg-paper border border-line flex items-center justify-between">
-                          <div>
-                            <p className="font-semibold text-ink">
-                              Verified Order Shared with Client
-                            </p>
-                            <p className="text-[11px] text-ink-muted">
-                              Download &amp; summary access enabled
-                            </p>
-                          </div>
-                          <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  {/* Footer Controls */}
-                  <div className="mt-4 pt-3 border-t border-line/70 flex items-center justify-between text-[11px] text-ink-muted">
-                    <span className="truncate pr-2">{current.footerNote}</span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {SLIDES.map((s, idx) => (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => setActiveSlide(idx)}
-                          aria-label={`Show preview ${idx + 1}`}
-                          className={cn(
-                            "h-2 rounded-full transition-all duration-200 cursor-pointer",
-                            idx === activeSlide
-                              ? "w-5 bg-coral"
-                              : "w-2 bg-line hover:bg-ink-muted"
-                          )}
-                        />
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => setPaused((p) => !p)}
-                        aria-pressed={paused}
-                        aria-label={paused ? "Resume preview cycling" : "Pause preview cycling"}
-                        className="ml-1 p-1 rounded hover:bg-paper-deep text-ink-muted hover:text-ink transition-colors cursor-pointer"
-                      >
-                        {paused ? (
-                          <Play className="w-3 h-3" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {WORKFLOW_STEPS.map((item, index) => {
+                  const selected = index === active;
+                  return (
+                    <button
+                      key={item.code}
+                      type="button"
+                      onClick={() => setActive(index)}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-left text-xs transition-colors cursor-pointer",
+                        selected
+                          ? "border-coral/40 bg-coral-tint/60 text-ink font-semibold"
+                          : "border-transparent bg-paper/60 text-ink-soft hover:bg-paper"
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        {selected ? (
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-coral-ink" />
                         ) : (
-                          <Pause className="w-3 h-3" />
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
                         )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      <span className="font-mono text-[11px] text-ink-muted">
+                        {item.code}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-          </motion.div>
-        </div>
+            </aside>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

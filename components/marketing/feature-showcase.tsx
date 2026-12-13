@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { motion } from "motion/react";
 import {
-  ArrowRight,
   BellRing,
   Calendar,
   CheckCircle2,
@@ -15,6 +13,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { WobbleCircle, WobbleUnderline } from "@/components/shared/hand-drawn";
+import { InkArrowLink } from "@/components/marketing/ink-arrow-link";
 
 function WindowShell({
   title,
@@ -65,13 +64,7 @@ export function FeatureShowcase() {
                 notes in one place.
               </p>
               <div className="pt-1">
-                <Link
-                  href="/features"
-                  className="group inline-flex items-center gap-2 px-6 py-3 rounded-[10px] bg-ink text-paper text-sm font-bold hover:bg-ink-deep transition-all"
-                >
-                  <span>Explore case management</span>
-                  <ArrowRight className="w-4 h-4 text-coral transition-transform group-hover:translate-x-1" />
-                </Link>
+                <InkArrowLink href="/features">Explore case management</InkArrowLink>
               </div>
             </motion.div>
 
@@ -162,13 +155,7 @@ export function FeatureShowcase() {
                 explicitly marked as unverified until an advocate approves it.
               </p>
               <div className="pt-1">
-                <Link
-                  href="/how-it-works"
-                  className="group inline-flex items-center gap-2 px-6 py-3 rounded-[10px] bg-ink text-paper text-sm font-bold hover:bg-ink-deep transition-all"
-                >
-                  <span>See document workflow</span>
-                  <ArrowRight className="w-4 h-4 text-coral transition-transform group-hover:translate-x-1" />
-                </Link>
+                <InkArrowLink href="/how-it-works">See document workflow</InkArrowLink>
               </div>
             </motion.div>
 

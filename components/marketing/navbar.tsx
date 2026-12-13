@@ -52,7 +52,7 @@ export function MarketingNavbar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "text-[13px] font-bold uppercase tracking-[0.08em] text-ink transition-colors py-1 relative hover:text-coral-ink",
+                  "text-[12px] font-bold uppercase tracking-[0.14em] text-ink transition-colors py-1 relative hover:text-coral-ink",
                   active &&
                     "after:content-[''] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-coral"
                 )}
@@ -66,16 +66,16 @@ export function MarketingNavbar() {
         <div className="hidden lg:flex items-center gap-3">
           <Link
             href="/sign-in"
-            className="px-4 py-2 text-[13px] font-bold uppercase tracking-[0.06em] text-ink hover:text-coral-ink transition-colors rounded-[10px]"
+            className="px-3 py-2 text-[12px] font-bold uppercase tracking-[0.12em] text-ink hover:text-coral-ink transition-colors rounded-full"
           >
             Sign In
           </Link>
           <Link
             href="/sign-up"
-            className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-[10px] bg-ink text-paper text-[13px] font-bold uppercase tracking-[0.06em] hover:bg-ink-deep transition-all duration-150 active:scale-[0.98] shadow-sm"
+            className="group inline-flex items-center gap-2.5 rounded-full bg-ink px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-paper shadow-sm transition-all duration-150 hover:bg-ink-deep active:scale-[0.98]"
           >
             <span>Get Started</span>
-            <ArrowRight className="w-4 h-4 text-coral transition-transform duration-150 group-hover:translate-x-0.5" />
+            <ArrowRight className="h-4 w-4 text-coral transition-transform duration-150 group-hover:translate-x-0.5" />
           </Link>
         </div>
 
@@ -124,9 +124,10 @@ export function MarketingNavbar() {
             </Link>
             <Link
               href="/sign-up"
-              className="w-full text-center px-4 py-2.5 rounded-[10px] bg-coral text-white text-sm font-bold hover:bg-coral-hover"
+              className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-bold uppercase tracking-[0.08em] text-paper hover:bg-ink-deep"
             >
               Get Started
+              <ArrowRight className="h-4 w-4 text-coral transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
         </div>

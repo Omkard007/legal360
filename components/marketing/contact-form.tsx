@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
-type ContactFormValues = z.infer<typeof contactFormSchema>;
+type ContactFormInput = z.input<typeof contactFormSchema>;
+type ContactFormOutput = z.output<typeof contactFormSchema>;
 
 export function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
@@ -22,14 +23,14 @@ export function ContactForm() {
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm<ContactFormValues>({
+  } = useForm<ContactFormInput, unknown, ContactFormOutput>({
     resolver: zodResolver(contactFormSchema),
     defaultValues: {
       roleInterest: "ADVOCATE",
     },
   });
 
-  async function onSubmit(values: ContactFormValues) {
+  async function onSubmit(values: ContactFormOutput) {
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
