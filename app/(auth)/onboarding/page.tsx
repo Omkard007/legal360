@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
-import { getSessionUserOrNull } from "@/lib/auth/guards";
+import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
+import { getAuthSessionState } from "@/lib/auth/guards";
 import { resolvePortalPath } from "@/lib/auth/redirects";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
 import { AccountSwitcher } from "@/components/auth/account-switcher";
@@ -12,10 +14,49 @@ export default async function OnboardingPage({
 }: {
   searchParams: Promise<{ invite?: string }>;
 }) {
-  const user = await getSessionUserOrNull();
-  if (!user) {
+  const state = await getAuthSessionState();
+
+  if (state.status === "UNAUTHENTICATED") {
     redirect("/sign-in");
   }
+
+  if (state.status === "CONFIG_ERROR") {
+    return (
+      <div className="w-full max-w-lg rounded-[18px] border border-line bg-card p-6 sm:p-8 shadow-window space-y-5">
+        <div className="flex items-center justify-between border-b border-line pb-4">
+          <div className="flex items-center gap-2 text-coral-ink font-bold text-sm">
+            <AlertTriangle className="w-4 h-4" />
+            <span>Database Setup Required</span>
+          </div>
+          <AccountSwitcher clerkEnabled={isClerkPublishableKeyConfigured()} />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-xl font-extrabold text-ink">
+            Signed in, but user database is unavailable
+          </h2>
+          <p className="text-sm text-ink-soft leading-relaxed">
+            {state.message}
+          </p>
+        </div>
+        <div className="flex items-center justify-between pt-2">
+          <Link
+            href="/"
+            className="text-sm font-semibold text-ink-soft hover:text-ink underline underline-offset-4"
+          >
+            Back to Home
+          </Link>
+          <Link
+            href="/onboarding"
+            className="px-4 py-2 rounded-[10px] bg-ink text-paper text-sm font-bold hover:bg-ink-deep"
+          >
+            Retry Connection
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const user = state.user;
 
   if (user.accountStatus !== "ACTIVE") {
     redirect("/account-suspended");

@@ -28,67 +28,117 @@ const USER_INCLUDE = {
   },
 } as const;
 
+export type AuthSessionState =
+  | { status: "UNAUTHENTICATED" }
+  | {
+      status: "CONFIG_ERROR";
+      reason: "AUTH_NOT_CONFIGURED" | "DATABASE_NOT_CONFIGURED" | "DATABASE_ERROR";
+      message: string;
+    }
+  | { status: "AUTHENTICATED"; user: AuthContextUser };
+
 /**
- * Resolves the authenticated Clerk user against MySQL.
- * Handles the race condition where a user signs in before the Clerk creation webhook
- * finishes processing, without ever overwriting existing roles or approval status.
+ * Resolves Clerk authentication and MySQL user state explicitly, distinguishing
+ * unauthenticated visitors from database configuration/migration issues so auth
+ * pages never enter a /sign-in <-> /onboarding redirect loop.
  */
-export async function getSessionUserOrNull(): Promise<AuthContextUser | null> {
-  if (!isClerkConfigured() || !isDatabaseConfigured()) {
-    return null;
+export async function getAuthSessionState(): Promise<AuthSessionState> {
+  if (!isClerkConfigured()) {
+    return {
+      status: "CONFIG_ERROR",
+      reason: "AUTH_NOT_CONFIGURED",
+      message:
+        "Clerk environment variables (NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY) are not configured.",
+    };
   }
 
   const { userId: clerkUserId } = await auth();
   if (!clerkUserId) {
-    return null;
+    return { status: "UNAUTHENTICATED" };
   }
 
-  const existing = await prisma.user.findUnique({
-    where: { clerkId: clerkUserId },
-    include: USER_INCLUDE,
-  });
-
-  if (existing) {
-    return existing;
+  if (!isDatabaseConfigured()) {
+    return {
+      status: "CONFIG_ERROR",
+      reason: "DATABASE_NOT_CONFIGURED",
+      message:
+        "DATABASE_URL is not configured in this environment. Add your MySQL connection string and run Prisma migrations.",
+    };
   }
 
-  // Fallback provisioning if Clerk webhook hasn't arrived yet
-  const clerkUser = await currentUser();
-  if (!clerkUser) {
-    return null;
+  try {
+    const existing = await prisma.user.findUnique({
+      where: { clerkId: clerkUserId },
+      include: USER_INCLUDE,
+    });
+
+    if (existing) {
+      return { status: "AUTHENTICATED", user: existing };
+    }
+
+    // Fallback provisioning if Clerk webhook hasn't arrived yet
+    const clerkUser = await currentUser();
+    if (!clerkUser) {
+      return { status: "UNAUTHENTICATED" };
+    }
+
+    const primaryEmail =
+      clerkUser.emailAddresses.find(
+        (e) => e.id === clerkUser.primaryEmailAddressId
+      )?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress;
+
+    if (!primaryEmail) {
+      return {
+        status: "CONFIG_ERROR",
+        reason: "DATABASE_ERROR",
+        message: "Your Clerk account does not have a verified primary email address.",
+      };
+    }
+
+    const normalizedEmail = primaryEmail.toLowerCase();
+    const fullName =
+      [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ").trim() ||
+      normalizedEmail.split("@")[0] ||
+      "Legal360 User";
+
+    // Idempotent creation: never overwrite existing role or approval status
+    const createdOrFound = await prisma.user.upsert({
+      where: { clerkId: clerkUserId },
+      update: {},
+      create: {
+        clerkId: clerkUserId,
+        email: normalizedEmail,
+        fullName,
+        imageUrl: clerkUser.imageUrl ?? null,
+        role: "CLIENT",
+        accountStatus: "ACTIVE",
+        onboardingCompleted: false,
+      },
+      include: USER_INCLUDE,
+    });
+
+    return { status: "AUTHENTICATED", user: createdOrFound };
+  } catch (err) {
+    console.error(
+      "[Legal360 Auth/DB Sync Error]",
+      err instanceof Error ? err.message : "Unknown database error"
+    );
+    return {
+      status: "CONFIG_ERROR",
+      reason: "DATABASE_ERROR",
+      message:
+        "Signed in with Clerk, but could not query the MySQL database. Verify DATABASE_URL is reachable and Prisma migrations (npx prisma migrate deploy) have been applied.",
+    };
   }
+}
 
-  const primaryEmail =
-    clerkUser.emailAddresses.find(
-      (e) => e.id === clerkUser.primaryEmailAddressId
-    )?.emailAddress ?? clerkUser.emailAddresses[0]?.emailAddress;
-
-  if (!primaryEmail) {
-    return null;
-  }
-
-  const fullName =
-    [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ").trim() ||
-    primaryEmail.split("@")[0] ||
-    "Legal360 User";
-
-  // Idempotent creation: never overwrite existing role or approval status
-  const createdOrFound = await prisma.user.upsert({
-    where: { clerkId: clerkUserId },
-    update: {},
-    create: {
-      clerkId: clerkUserId,
-      email: primaryEmail.toLowerCase(),
-      fullName,
-      imageUrl: clerkUser.imageUrl ?? null,
-      role: "CLIENT",
-      accountStatus: "ACTIVE",
-      onboardingCompleted: false,
-    },
-    include: USER_INCLUDE,
-  });
-
-  return createdOrFound;
+/**
+ * Resolves the authenticated Clerk user against MySQL.
+ * Returns null if unauthenticated or if DB/Clerk is unavailable.
+ */
+export async function getSessionUserOrNull(): Promise<AuthContextUser | null> {
+  const state = await getAuthSessionState();
+  return state.status === "AUTHENTICATED" ? state.user : null;
 }
 
 /**

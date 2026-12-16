@@ -124,7 +124,6 @@ function ClerkAccountSwitcherInner({
         </DropdownMenu>
       )}
       <UserButton
-        afterSignOutUrl="/"
         userProfileMode="modal"
         appearance={{
           elements: {

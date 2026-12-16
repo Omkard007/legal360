@@ -22,11 +22,11 @@ export function ClerkProviderWrapper({
       appearance={{
         variables: {
           colorPrimary: "#FF5C55",
-          colorText: "#393939",
-          colorTextSecondary: "#57554F",
+          colorForeground: "#393939",
+          colorMutedForeground: "#57554F",
           colorBackground: "#FFFFFF",
-          colorInputBackground: "#FFFFFF",
-          colorInputText: "#393939",
+          colorInput: "#FFFFFF",
+          colorInputForeground: "#393939",
           borderRadius: "10px",
           fontFamily: "var(--font-geist-sans), ui-sans-serif, sans-serif",
         },
