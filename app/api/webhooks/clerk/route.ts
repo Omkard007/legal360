@@ -10,9 +10,9 @@ interface ClerkWebhookEmail {
 }
 
 interface ClerkWebhookUserEvent {
-  type: "user.created" | "user.updated" | "user.deleted";
+  type: "user.created" | "user.updated" | "user.deleted" | string;
   data: {
-    id: string;
+    id?: string;
     email_addresses?: ClerkWebhookEmail[];
     primary_email_address_id?: string | null;
     first_name?: string | null;
@@ -21,9 +21,29 @@ interface ClerkWebhookUserEvent {
   };
 }
 
+function extractPrimaryEmail(
+  emails: ClerkWebhookEmail[] | undefined,
+  primaryId: string | null | undefined
+): string | null {
+  if (!emails || emails.length === 0) return null;
+  const matched = primaryId
+    ? emails.find((e) => e.id === primaryId)?.email_address
+    : undefined;
+  return (matched ?? emails[0]?.email_address ?? null)?.toLowerCase() ?? null;
+}
+
+function deriveFullName(
+  firstName: string | null | undefined,
+  lastName: string | null | undefined,
+  email: string
+): string {
+  const combined = [firstName, lastName].filter(Boolean).join(" ").trim();
+  return combined || email.split("@")[0] || "Legal360 User";
+}
+
 /**
  * Verified Clerk webhook endpoint using Svix signature validation against raw request body.
- * Operations are idempotent and never overwrite existing roles or advocate approval status.
+ * Operations are idempotent and never overwrite existing roles, permissions, or approval status.
  */
 export async function POST(req: Request) {
   const signingSecret = process.env.CLERK_WEBHOOK_SIGNING_SECRET?.trim();
@@ -63,49 +83,90 @@ export async function POST(req: Request) {
     );
   }
 
-  try {
-    if (event.type === "user.created" || event.type === "user.updated") {
-      const clerkId = event.data.id;
-      const emails = event.data.email_addresses ?? [];
-      const primaryEmail =
-        emails.find((e) => e.id === event.data.primary_email_address_id)
-          ?.email_address ?? emails[0]?.email_address;
+  const clerkId = event.data?.id;
+  if (!clerkId) {
+    return NextResponse.json(
+      { error: "Webhook payload missing user identifier." },
+      { status: 400 }
+    );
+  }
 
-      if (!primaryEmail) {
+  try {
+    if (event.type === "user.created") {
+      const normalizedEmail = extractPrimaryEmail(
+        event.data.email_addresses,
+        event.data.primary_email_address_id
+      );
+
+      if (!normalizedEmail) {
         return NextResponse.json({ received: true });
       }
 
-      const normalizedEmail = primaryEmail.toLowerCase();
-      const fullName =
-        [event.data.first_name, event.data.last_name]
-          .filter(Boolean)
-          .join(" ")
-          .trim() ||
-        normalizedEmail.split("@")[0] ||
-        "Legal360 User";
+      const fullName = deriveFullName(
+        event.data.first_name,
+        event.data.last_name,
+        normalizedEmail
+      );
+
+      // Idempotent upsert: preserves existing role, accountStatus, and approvalStatus
+      await prisma.user.upsert({
+        where: { clerkId },
+        update: {
+          email: normalizedEmail,
+          imageUrl: event.data.image_url ?? undefined,
+        },
+        create: {
+          clerkId,
+          email: normalizedEmail,
+          fullName,
+          imageUrl: event.data.image_url ?? null,
+          role: "CLIENT",
+          accountStatus: "ACTIVE",
+          onboardingCompleted: false,
+        },
+      });
+    } else if (event.type === "user.updated") {
+      const normalizedEmail = extractPrimaryEmail(
+        event.data.email_addresses,
+        event.data.primary_email_address_id
+      );
 
       const existing = await prisma.user.findUnique({
         where: { clerkId },
       });
 
       if (existing) {
-        // Update profile fields only; NEVER overwrite role, accountStatus, or approvalStatus
+        const nextEmail = normalizedEmail ?? existing.email;
+        const derivedName = deriveFullName(
+          event.data.first_name,
+          event.data.last_name,
+          nextEmail
+        );
+
+        // Synchronize identity-related fields only; NEVER overwrite role or approval status
         await prisma.user.update({
           where: { id: existing.id },
           data: {
-            email: normalizedEmail,
-            fullName: existing.onboardingCompleted ? existing.fullName : fullName,
-            imageUrl: event.data.image_url ?? existing.imageUrl,
+            email: nextEmail,
+            fullName: existing.onboardingCompleted ? existing.fullName : derivedName,
+            imageUrl:
+              event.data.image_url !== undefined
+                ? event.data.image_url
+                : existing.imageUrl,
           },
         });
-      } else {
+      } else if (normalizedEmail) {
         await prisma.user.upsert({
           where: { clerkId },
           update: {},
           create: {
             clerkId,
             email: normalizedEmail,
-            fullName,
+            fullName: deriveFullName(
+              event.data.first_name,
+              event.data.last_name,
+              normalizedEmail
+            ),
             imageUrl: event.data.image_url ?? null,
             role: "CLIENT",
             accountStatus: "ACTIVE",
@@ -114,9 +175,8 @@ export async function POST(req: Request) {
         });
       }
     } else if (event.type === "user.deleted") {
-      const clerkId = event.data.id;
       const existing = await prisma.user.findUnique({ where: { clerkId } });
-      if (existing) {
+      if (existing && existing.accountStatus !== "DEACTIVATED") {
         await prisma.user.update({
           where: { id: existing.id },
           data: { accountStatus: "DEACTIVATED" },
