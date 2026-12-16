@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { Legal360Logo } from "@/components/shared/logo";
+import { AccountSwitcher } from "@/components/auth/account-switcher";
 import { cn } from "@/lib/utils/cn";
 
 const NAV_LINKS = [
@@ -15,7 +16,19 @@ const NAV_LINKS = [
   { href: "/contact", label: "Contact" },
 ];
 
-export function MarketingNavbar() {
+export function MarketingNavbar({
+  isSignedIn = false,
+  portalHref = "/onboarding",
+  userName,
+  clerkUserId,
+  clerkEnabled = false,
+}: {
+  isSignedIn?: boolean;
+  portalHref?: string;
+  userName?: string;
+  clerkUserId?: string;
+  clerkEnabled?: boolean;
+}) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -64,19 +77,38 @@ export function MarketingNavbar() {
         </nav>
 
         <div className="hidden lg:flex items-center gap-3">
-          <Link
-            href="/sign-in"
-            className="px-3 py-2 text-[12px] font-bold uppercase tracking-[0.12em] text-ink hover:text-coral-ink transition-colors rounded-full"
-          >
-            Sign In
-          </Link>
-          <Link
-            href="/sign-up"
-            className="group inline-flex items-center gap-2.5 rounded-full bg-ink px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-paper shadow-sm transition-all duration-150 hover:bg-ink-deep active:scale-[0.98]"
-          >
-            <span>Get Started</span>
-            <ArrowRight className="h-4 w-4 text-coral transition-transform duration-150 group-hover:translate-x-0.5" />
-          </Link>
+          {isSignedIn ? (
+            <>
+              <Link
+                href={portalHref}
+                className="group inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-paper shadow-sm transition-all duration-150 hover:bg-ink-deep active:scale-[0.98]"
+              >
+                <span>Go to Portal</span>
+                <ArrowRight className="h-4 w-4 text-coral transition-transform duration-150 group-hover:translate-x-0.5" />
+              </Link>
+              <AccountSwitcher
+                clerkEnabled={clerkEnabled}
+                expectedClerkUserId={clerkUserId}
+                fallbackName={userName}
+              />
+            </>
+          ) : (
+            <>
+              <Link
+                href="/sign-in"
+                className="px-3 py-2 text-[12px] font-bold uppercase tracking-[0.12em] text-ink hover:text-coral-ink transition-colors rounded-full"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/sign-up"
+                className="group inline-flex items-center gap-2.5 rounded-full bg-ink px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-paper shadow-sm transition-all duration-150 hover:bg-ink-deep active:scale-[0.98]"
+              >
+                <span>Get Started</span>
+                <ArrowRight className="h-4 w-4 text-coral transition-transform duration-150 group-hover:translate-x-0.5" />
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -116,19 +148,40 @@ export function MarketingNavbar() {
             })}
           </nav>
           <div className="pt-3 border-t border-line flex flex-col gap-2.5">
-            <Link
-              href="/sign-in"
-              className="w-full text-center px-4 py-2.5 rounded-[10px] border-2 border-ink text-sm font-bold text-ink hover:bg-ink/5"
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/sign-up"
-              className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-bold uppercase tracking-[0.08em] text-paper hover:bg-ink-deep"
-            >
-              Get Started
-              <ArrowRight className="h-4 w-4 text-coral transition-transform group-hover:translate-x-0.5" />
-            </Link>
+            {isSignedIn ? (
+              <>
+                <Link
+                  href={portalHref}
+                  className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-bold uppercase tracking-[0.08em] text-paper hover:bg-ink-deep"
+                >
+                  Go to Portal
+                  <ArrowRight className="h-4 w-4 text-coral transition-transform group-hover:translate-x-0.5" />
+                </Link>
+                <div className="flex justify-center pt-1">
+                  <AccountSwitcher
+                    clerkEnabled={clerkEnabled}
+                    expectedClerkUserId={clerkUserId}
+                    fallbackName={userName}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  className="w-full text-center px-4 py-2.5 rounded-[10px] border-2 border-ink text-sm font-bold text-ink hover:bg-ink/5"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/sign-up"
+                  className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-bold uppercase tracking-[0.08em] text-paper hover:bg-ink-deep"
+                >
+                  Get Started
+                  <ArrowRight className="h-4 w-4 text-coral transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

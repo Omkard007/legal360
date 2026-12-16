@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Scale, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,11 +18,11 @@ export function OnboardingForm({
   email: string;
   initialInviteToken?: string;
 }) {
-  const router = useRouter();
   const [role, setRole] = useState<"ADVOCATE" | "CLIENT">(
     initialInviteToken ? "CLIENT" : "ADVOCATE"
   );
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState(defaultName);
   const [contactInformation, setContactInformation] = useState("");
@@ -39,25 +38,26 @@ export function OnboardingForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    setFormError(null);
 
     try {
       const payload =
         role === "ADVOCATE"
           ? {
               role: "ADVOCATE",
-              fullName,
-              contactInformation,
-              barCouncilNumber,
-              practiceArea,
+              fullName: fullName.trim(),
+              contactInformation: contactInformation.trim(),
+              barCouncilNumber: barCouncilNumber.trim(),
+              practiceArea: practiceArea.trim(),
               experience: Number(experience),
-              officeAddress,
+              officeAddress: officeAddress.trim(),
             }
           : {
               role: "CLIENT",
-              fullName,
-              contactInformation,
-              address: clientAddress,
-              invitationToken,
+              fullName: fullName.trim(),
+              contactInformation: contactInformation.trim(),
+              address: clientAddress.trim(),
+              invitationToken: invitationToken.trim(),
             };
 
       const res = await fetch("/api/onboarding", {
@@ -66,9 +66,25 @@ export function OnboardingForm({
         body: JSON.stringify(payload),
       });
 
-      const json = await res.json();
+      const contentType = res.headers.get("content-type") ?? "";
+      const json = contentType.includes("application/json")
+        ? await res.json()
+        : null;
+
       if (!res.ok) {
-        throw new Error(json?.error?.message ?? "Failed to complete onboarding.");
+        const details = Array.isArray(json?.error?.details)
+          ? json.error.details
+              .map(
+                (d: { path?: string; message?: string }) =>
+                  `${d.path ? `${d.path}: ` : ""}${d.message ?? ""}`
+              )
+              .join(" · ")
+          : "";
+        const message =
+          details ||
+          json?.error?.message ||
+          `Request failed with status ${res.status}.`;
+        throw new Error(message);
       }
 
       toast.success(
@@ -76,10 +92,12 @@ export function OnboardingForm({
           ? "Advocate profile submitted for administrator approval."
           : "Client profile created."
       );
-      router.replace(json.data.portalPath || "/");
-      router.refresh();
+      const target = json?.data?.portalPath || "/";
+      window.location.assign(target);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Onboarding error.");
+      const message = err instanceof Error ? err.message : "Onboarding error.";
+      setFormError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -241,6 +259,15 @@ export function OnboardingForm({
               placeholder="Paste single-use invitation token if provided"
             />
           </div>
+        </div>
+      )}
+
+      {formError && (
+        <div
+          role="alert"
+          className="rounded-[10px] border border-coral/40 bg-coral-tint/60 px-4 py-3 text-xs sm:text-sm text-coral-ink font-medium"
+        >
+          {formError}
         </div>
       )}
 

@@ -93,31 +93,28 @@ export async function POST(req: Request) {
 
   try {
     if (event.type === "user.created") {
-      const normalizedEmail = extractPrimaryEmail(
-        event.data.email_addresses,
-        event.data.primary_email_address_id
-      );
-
-      if (!normalizedEmail) {
-        return NextResponse.json({ received: true });
-      }
+      const resolvedEmail =
+        extractPrimaryEmail(
+          event.data.email_addresses,
+          event.data.primary_email_address_id
+        ) ?? `${clerkId}@placeholder.clerk.local`;
 
       const fullName = deriveFullName(
         event.data.first_name,
         event.data.last_name,
-        normalizedEmail
+        resolvedEmail
       );
 
       // Idempotent upsert: preserves existing role, accountStatus, and approvalStatus
       await prisma.user.upsert({
         where: { clerkId },
         update: {
-          email: normalizedEmail,
+          email: resolvedEmail,
           imageUrl: event.data.image_url ?? undefined,
         },
         create: {
           clerkId,
-          email: normalizedEmail,
+          email: resolvedEmail,
           fullName,
           imageUrl: event.data.image_url ?? null,
           role: "CLIENT",
@@ -155,17 +152,19 @@ export async function POST(req: Request) {
                 : existing.imageUrl,
           },
         });
-      } else if (normalizedEmail) {
+      } else {
+        const fallbackEmail =
+          normalizedEmail ?? `${clerkId}@placeholder.clerk.local`;
         await prisma.user.upsert({
           where: { clerkId },
           update: {},
           create: {
             clerkId,
-            email: normalizedEmail,
+            email: fallbackEmail,
             fullName: deriveFullName(
               event.data.first_name,
               event.data.last_name,
-              normalizedEmail
+              fallbackEmail
             ),
             imageUrl: event.data.image_url ?? null,
             role: "CLIENT",

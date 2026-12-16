@@ -108,6 +108,42 @@ describe("Clerk Webhook Synchronization", () => {
     );
   });
 
+  it("handles Clerk Dashboard example user.created payload with empty email_addresses", async () => {
+    const body = JSON.stringify({
+      type: "user.created",
+      data: {
+        id: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S",
+        first_name: "John",
+        last_name: "Doe",
+        email_addresses: [],
+        image_url: "https://img.clerk.com/xxxxxx",
+      },
+    });
+    signPayload(TEST_SECRET, body);
+
+    const { POST } = await import("@/app/api/webhooks/clerk/route");
+    const res = await POST(
+      new Request("http://localhost/api/webhooks/clerk", {
+        method: "POST",
+        body,
+      })
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.user.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { clerkId: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S" },
+        create: expect.objectContaining({
+          clerkId: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S",
+          email: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S@placeholder.clerk.local",
+          fullName: "John Doe",
+          role: "CLIENT",
+          accountStatus: "ACTIVE",
+        }),
+      })
+    );
+  });
+
   it("handles user.updated without overwriting existing role or onboarding status", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       id: "db_u1",
