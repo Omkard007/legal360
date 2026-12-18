@@ -43,6 +43,11 @@ export const sourceReferenceSchema = z.object({
   topic: z.string().trim().min(1),
 });
 
+export const legalTerminologySchema = z.object({
+  term: z.string().trim().min(1),
+  explanation: z.string().trim().min(1),
+});
+
 export const legalDocumentAnalysisSchema = z.object({
   documentType: z.string().trim().nullable(),
   documentTitle: z.string().trim().nullable(),
@@ -51,6 +56,7 @@ export const legalDocumentAnalysisSchema = z.object({
   jurisdiction: z.string().trim().nullable(),
   filingDate: z.string().trim().nullable(),
   summary: z.string().trim().min(1),
+  plainLanguageSummary: z.string().trim().nullable().optional(),
   keyPoints: z.array(sourcedFactSchema).default([]),
   parties: z.array(partySchema).default([]),
   allegations: z.array(sourcedFactSchema).default([]),
@@ -64,6 +70,8 @@ export const legalDocumentAnalysisSchema = z.object({
   timelineEvents: z.array(suggestedTimelineEventSchema).default([]),
   obligations: z.array(sourcedFactSchema).default([]),
   deadlines: z.array(importantDateSchema).default([]),
+  keyLegalObservations: z.array(sourcedFactSchema).default([]),
+  legalTerminology: z.array(legalTerminologySchema).default([]),
   uncertainties: z.array(z.string().trim()).default([]),
   sourceReferences: z.array(sourceReferenceSchema).default([]),
 });
@@ -92,6 +100,15 @@ export const verifyAnalysisSchema = z.object({
         ]),
         visibleToClient: z.boolean().default(false),
         sourceReference: z.string().trim().max(300).optional(),
+      })
+    )
+    .optional(),
+  deadlinesToApprove: z
+    .array(
+      z.object({
+        title: z.string().trim().min(2).max(200),
+        dueDate: z.string().trim().min(4),
+        offsetDays: z.coerce.number().int().min(0).max(30).default(1),
       })
     )
     .optional(),

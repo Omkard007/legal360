@@ -108,11 +108,15 @@ export function ClientDocumentsList({
             </div>
 
             {doc.approvedSummary && (
-              <div className="rounded-[10px] border border-emerald-200 bg-emerald-50/60 p-3 text-xs text-ink">
-                <p className="font-mono font-bold uppercase text-[10px] text-emerald-800 mb-1">
-                  Advocate-Verified Summary
+              <div className="rounded-[10px] border border-emerald-200 bg-emerald-50/60 p-3 text-xs text-ink space-y-1.5">
+                <p className="font-mono font-bold uppercase text-[10px] text-emerald-800">
+                  AI-Assisted · Advocate-Verified Summary
                 </p>
                 <p className="leading-relaxed">{doc.approvedSummary}</p>
+                <p className="text-[11px] text-ink-muted">
+                  AI-generated information may contain errors and is not a
+                  substitute for professional legal advice.
+                </p>
               </div>
             )}
           </CardContent>

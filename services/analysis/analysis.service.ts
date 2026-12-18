@@ -27,6 +27,16 @@ export async function runDocumentAiAnalysis(params: {
     throw new AppError("Document not found or access denied.", 403, "FORBIDDEN");
   }
 
+  // Prevent duplicate concurrent analysis requests (2-minute lock window)
+  const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+  if (doc.processingStatus === "ANALYZING" && doc.updatedAt > twoMinutesAgo) {
+    throw new AppError(
+      "AI analysis is already in progress for this document.",
+      409,
+      "ANALYSIS_IN_PROGRESS"
+    );
+  }
+
   if (!process.env.APP_ENCRYPTION_KEY?.trim()) {
     throw new AppError(
       "APP_ENCRYPTION_KEY must be configured to store encrypted document text.",
@@ -131,6 +141,15 @@ export async function runDocumentAiAnalysis(params: {
           errorMessage,
         },
       }),
+      prisma.notification.create({
+        data: {
+          recipientId: params.advocateId,
+          type: "SYSTEM",
+          title: "AI analysis failed",
+          message: `Analysis could not be completed for "${doc.originalFileName}". You can retry safely.`,
+          targetUrl: `/advocate/analysis/${doc.id}`,
+        },
+      }),
     ]);
 
     throw err;
@@ -198,6 +217,16 @@ export async function verifyDocumentAnalysis(params: {
 
   if (!doc || doc.case.advocateId !== params.advocateId) {
     throw new AppError("Document not found or access denied.", 403, "FORBIDDEN");
+  }
+
+  // Prevent duplicate concurrent analysis requests (2-minute lock window)
+  const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+  if (doc.processingStatus === "ANALYZING" && doc.updatedAt > twoMinutesAgo) {
+    throw new AppError(
+      "AI analysis is already in progress for this document.",
+      409,
+      "ANALYSIS_IN_PROGRESS"
+    );
   }
 
   if (!doc.analysis) {
@@ -270,6 +299,59 @@ export async function verifyDocumentAnalysis(params: {
             visibleToClient: ev.visibleToClient,
             sourceReference: ev.sourceReference ?? doc.documentCode,
           },
+        });
+      }
+    }
+
+    // Add advocate-verified deadline reminders only when explicitly requested
+    if (isApproved && params.input.deadlinesToApprove?.length) {
+      for (const dl of params.input.deadlinesToApprove) {
+        const dueDate = new Date(dl.dueDate);
+        if (Number.isNaN(dueDate.getTime())) continue;
+
+        const duplicateReminder = await tx.reminder.findFirst({
+          where: {
+            userId: params.advocateId,
+            caseId: doc.caseId,
+            title: dl.title,
+            dueDate,
+          },
+        });
+        if (duplicateReminder) continue;
+
+        await tx.reminder.create({
+          data: {
+            userId: params.advocateId,
+            caseId: doc.caseId,
+            title: dl.title,
+            description: `Extracted from ${doc.originalFileName} and verified by advocate.`,
+            reminderType: "DEADLINE",
+            dueDate,
+            offsetDays: dl.offsetDays,
+          },
+        });
+      }
+    }
+
+    // Notify clients who already have summary sharing enabled on this document
+    if (isApproved) {
+      const summaryShares = await tx.documentShare.findMany({
+        where: {
+          documentId: doc.id,
+          shareSummary: true,
+          revokedAt: null,
+        },
+        select: { clientUserId: true },
+      });
+      if (summaryShares.length > 0) {
+        await tx.notification.createMany({
+          data: summaryShares.map((s) => ({
+            recipientId: s.clientUserId,
+            type: "DOCUMENT_SHARED",
+            title: "Verified document summary available",
+            message: `An advocate-verified summary for "${doc.originalFileName}" is now available.`,
+            targetUrl: `/client/documents/${doc.id}`,
+          })),
         });
       }
     }

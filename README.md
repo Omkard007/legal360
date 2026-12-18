@@ -153,3 +153,14 @@ npm run test:e2e
 - **External AI Confidentiality**: Initiating document analysis transmits extracted text over TLS to the configured Google Gemini API. Ensure your Gemini API terms align with client confidentiality obligations before analyzing real client matters.
 - **Rate Limiting**: Built-in rate limiting uses an in-memory sliding window per server instance; for multi-region serverless scaling, back it with Redis.
 - **Scheduled Reminders**: `/api/cron/reminders` requires `Authorization: Bearer <CRON_SECRET>` and can be triggered by Vercel Cron or an external scheduler. Email/SMS delivery is not enabled unless an external messaging provider is explicitly integrated.
+
+---
+
+## Vercel Deployment
+
+1. Provision a remotely accessible MySQL 8.0+ database and run `npx prisma migrate deploy`.
+2. Configure all required server and public environment variables from `.env.example` in **Vercel → Project Settings → Environment Variables**.
+3. Ensure `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, and `CLERK_WEBHOOK_SIGNING_SECRET` are set for your production Clerk instance, and update your Clerk webhook URL to `https://<your-vercel-domain>/api/webhooks/clerk`.
+4. (Optional) Configure a Vercel Cron job hitting `/api/cron/reminders` with `Authorization: Bearer <CRON_SECRET>`.
+5. Deploy with `vercel --prod` or via GitHub integration (`npm run build` runs `prisma generate && next build`).
+

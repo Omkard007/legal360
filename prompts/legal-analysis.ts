@@ -41,6 +41,7 @@ Return a JSON object with these exact keys:
   "jurisdiction": string | null,
   "filingDate": string | null,
   "summary": string,
+  "plainLanguageSummary": string | null,
   "keyPoints": [{ "statement": string, "pageNumber": number | null, "supportingExcerpt": string | null }],
   "parties": [{ "name": string, "role": string, "pageNumber": number | null }],
   "allegations": [{ "statement": string, "pageNumber": number | null, "supportingExcerpt": string | null }],
@@ -54,6 +55,8 @@ Return a JSON object with these exact keys:
   "timelineEvents": [{ "title": string, "description": string, "eventDate": string | null, "category": "FILING" | "HEARING" | "ORDER" | "DOCUMENT" | "DEADLINE" | "EVIDENCE" | "GENERAL", "pageNumber": number | null, "supportingExcerpt": string | null }],
   "obligations": [{ "statement": string, "pageNumber": number | null, "supportingExcerpt": string | null }],
   "deadlines": [{ "label": string, "date": string, "pageNumber": number | null, "supportingExcerpt": string | null }],
+  "keyLegalObservations": [{ "statement": string, "pageNumber": number | null, "supportingExcerpt": string | null }],
+  "legalTerminology": [{ "term": string, "explanation": string }],
   "uncertainties": [string],
   "sourceReferences": [{ "pageNumber": number | null, "excerpt": string, "topic": string }]
 }

@@ -54,7 +54,7 @@
 ## Phase 9 — Testing & Optimization
 - [x] Write unit & integration tests (authorization, RBAC, file validation, AI schema validation, encryption, search)
 - [x] Write Playwright E2E smoke tests for public pages & route protection
-- [x] Run TypeScript check (`tsc --noEmit`) and unit/security test suite (`vitest run` — 36/36 passing)
+- [x] Run TypeScript check (`tsc --noEmit`) and unit/security test suite (`vitest run` — 51/51 passing across 9 test files)
 
 ## Phase 10 — Documentation & Final Polish
 - [x] Create optional development-only seed script (`prisma/seed.ts`)

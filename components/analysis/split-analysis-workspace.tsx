@@ -88,6 +88,9 @@ export function SplitAnalysisWorkspace({
   const [selectedTimelineIndices, setSelectedTimelineIndices] = useState<
     number[]
   >([]);
+  const [selectedDeadlineIndices, setSelectedDeadlineIndices] = useState<
+    number[]
+  >([]);
   const [publishToSearch, setPublishToSearch] = useState(true);
 
   async function handleExtractDigitalPdf() {
@@ -258,6 +261,18 @@ export function SplitAnalysisWorkspace({
               }))
           : [];
 
+      const deadlinesToApprove =
+        decision === "APPROVED" && effectiveStructured?.deadlines
+          ? effectiveStructured.deadlines
+              .filter((_, idx) => selectedDeadlineIndices.includes(idx))
+              .filter((dl) => Boolean(dl.date))
+              .map((dl) => ({
+                title: dl.label,
+                dueDate: dl.date,
+                offsetDays: 1,
+              }))
+          : [];
+
       const res = await fetch(`/api/documents/${document.id}/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -266,6 +281,7 @@ export function SplitAnalysisWorkspace({
           summary: editableSummary,
           verificationNotes,
           timelineEventsToApprove,
+          deadlinesToApprove,
           publishToSearchIndex: publishToSearch,
         }),
       });
@@ -683,6 +699,126 @@ export function SplitAnalysisWorkspace({
                               [Page {a.pageNumber}]
                             </span>
                           )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Plain-Language Summary */}
+                {effectiveStructured.plainLanguageSummary && (
+                  <div className="p-3.5 rounded-[10px] border border-line bg-paper space-y-1">
+                    <p className="text-[11px] font-mono font-bold uppercase text-ink-muted">
+                      Client-Friendly Plain-Language Summary
+                    </p>
+                    <p className="text-xs sm:text-sm text-ink leading-relaxed">
+                      {effectiveStructured.plainLanguageSummary}
+                    </p>
+                  </div>
+                )}
+
+                {/* Arguments & Evidence */}
+                {effectiveStructured.arguments.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-mono font-bold uppercase text-ink-muted">
+                      Arguments / Submissions
+                    </p>
+                    <ul className="space-y-1.5 text-xs">
+                      {effectiveStructured.arguments.map((arg, idx) => (
+                        <li
+                          key={idx}
+                          className="p-2.5 rounded-[8px] border border-line bg-paper/60"
+                        >
+                          {arg.statement}
+                          {arg.pageNumber && (
+                            <span className="ml-1.5 font-mono text-ink-muted">
+                              [Page {arg.pageNumber}]
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {effectiveStructured.evidence.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-mono font-bold uppercase text-ink-muted">
+                      Evidence Referenced
+                    </p>
+                    <ul className="space-y-1.5 text-xs">
+                      {effectiveStructured.evidence.map((evd, idx) => (
+                        <li
+                          key={idx}
+                          className="p-2.5 rounded-[8px] border border-line bg-paper/60"
+                        >
+                          {evd.statement}
+                          {evd.pageNumber && (
+                            <span className="ml-1.5 font-mono text-ink-muted">
+                              [Page {evd.pageNumber}]
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Deadlines (Select to Create Reminders) */}
+                {effectiveStructured.deadlines.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-line">
+                    <p className="text-xs font-mono font-bold uppercase text-ink-muted">
+                      Extracted Deadlines (Select to Create Reminders)
+                    </p>
+                    <div className="space-y-2">
+                      {effectiveStructured.deadlines.map((dl, idx) => (
+                        <label
+                          key={idx}
+                          className="flex items-start gap-2.5 p-3 rounded-[10px] border border-line bg-paper/60 cursor-pointer text-xs"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedDeadlineIndices.includes(idx)}
+                            onChange={() =>
+                              setSelectedDeadlineIndices((prev) =>
+                                prev.includes(idx)
+                                  ? prev.filter((i) => i !== idx)
+                                  : [...prev, idx]
+                              )
+                            }
+                            className="mt-0.5"
+                          />
+                          <div>
+                            <p className="font-bold text-ink">
+                              {dl.label}{" "}
+                              <span className="font-mono font-normal text-coral-ink">
+                                ({dl.date})
+                              </span>
+                            </p>
+                            {dl.supportingExcerpt && (
+                              <p className="text-ink-soft mt-0.5">
+                                {dl.supportingExcerpt}
+                              </p>
+                            )}
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Source References */}
+                {effectiveStructured.sourceReferences.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-line">
+                    <p className="text-xs font-mono font-bold uppercase text-ink-muted">
+                      Source References
+                    </p>
+                    <ul className="space-y-1 text-xs text-ink-soft">
+                      {effectiveStructured.sourceReferences.map((ref, idx) => (
+                        <li key={idx}>
+                          <strong className="text-ink">{ref.topic}</strong>
+                          {ref.pageNumber ? ` (Page ${ref.pageNumber})` : ""}:{" "}
+                          &ldquo;{ref.excerpt}&rdquo;
                         </li>
                       ))}
                     </ul>
