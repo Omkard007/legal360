@@ -264,6 +264,26 @@ export async function updateAdminManagedUser(params: {
     throw new AppError("User not found.", 404, "USER_NOT_FOUND");
   }
 
+  const nextRole = params.role ?? target.role;
+  const nextStatus = params.accountStatus ?? target.accountStatus;
+  const wouldRemoveActiveAdmin =
+    target.role === "ADMIN" &&
+    target.accountStatus === "ACTIVE" &&
+    (nextRole !== "ADMIN" || nextStatus !== "ACTIVE");
+
+  if (wouldRemoveActiveAdmin) {
+    const activeAdminCount = await prisma.user.count({
+      where: { role: "ADMIN", accountStatus: "ACTIVE" },
+    });
+    if (activeAdminCount <= 1) {
+      throw new AppError(
+        "Cannot suspend, deactivate, or demote the last active administrator.",
+        400,
+        "LAST_ADMIN_PROTECTED"
+      );
+    }
+  }
+
   const updated = await prisma.user.update({
     where: { id: params.targetUserId },
     data: {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  Activity,
   AlertCircle,
   Briefcase,
   CalendarClock,
@@ -11,10 +12,11 @@ import {
   Plus,
   Sparkles,
   UserPlus,
+  Users,
 } from "lucide-react";
 import { prisma } from "@/lib/db/prisma";
 import { requirePortalPageUser } from "@/lib/auth/page-guard";
-import { formatDateIST } from "@/lib/utils/date";
+import { formatDateIST, formatDateTimeIST } from "@/lib/utils/date";
 import { PageHeader, StatCard, EmptyState } from "@/components/shared/page-header";
 import {
   CaseStatusBadge,
@@ -37,11 +39,14 @@ export default async function AdvocateDashboardPage() {
 
   const [
     cases,
+    totalClients,
+    totalDocuments,
     upcomingHearings,
     pendingDocReviews,
     overdueReminders,
     recentDocuments,
     pendingReminders,
+    recentActivity,
   ] = await Promise.all([
     prisma.case.findMany({
       where: { advocateId: user.id },
@@ -56,6 +61,15 @@ export default async function AdvocateDashboardPage() {
         priority: true,
         createdAt: true,
         updatedAt: true,
+      },
+    }),
+    prisma.clientContact.count({
+      where: { advocateId: user.id },
+    }),
+    prisma.document.count({
+      where: {
+        case: { advocateId: user.id },
+        deletedAt: null,
       },
     }),
     prisma.hearing.findMany({
@@ -105,6 +119,11 @@ export default async function AdvocateDashboardPage() {
       },
       orderBy: { dueDate: "asc" },
       take: 5,
+    }),
+    prisma.auditLog.findMany({
+      where: { actorId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 6,
     }),
   ]);
 
@@ -193,11 +212,12 @@ export default async function AdvocateDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Total Cases" value={totalCases} icon={Briefcase} />
         <StatCard label="Active Cases" value={activeCases} icon={CheckCircle2} accent />
+        <StatCard label="Total Clients" value={totalClients} icon={Users} />
+        <StatCard label="Documents" value={totalDocuments} icon={FileText} />
         <StatCard label="Pending Cases" value={pendingCases} icon={Clock} />
-        <StatCard label="Closed Cases" value={closedCases} icon={Briefcase} />
         <StatCard
           label="Upcoming Hearings"
           value={upcomingHearings.length}
@@ -427,6 +447,46 @@ export default async function AdvocateDashboardPage() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Recent Activity */}
+        <Card className="lg:col-span-12">
+          <CardHeader>
+            <CardTitle className="text-base inline-flex items-center gap-2">
+              <Activity className="w-4 h-4 text-coral-ink" />
+              <span>Recent Practice Activity</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {recentActivity.length === 0 ? (
+              <EmptyState
+                icon={Activity}
+                title="No activity recorded yet"
+                description="Case creations, document uploads, client assignments, and hearing updates appear here."
+              />
+            ) : (
+              <div className="divide-y divide-line text-xs">
+                {recentActivity.map((log) => (
+                  <div
+                    key={log.id}
+                    className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-coral-ink">
+                        {log.action}
+                      </span>
+                      <span className="text-ink-muted">
+                        ({log.resourceType})
+                      </span>
+                    </div>
+                    <span className="font-mono text-ink-muted">
+                      {formatDateTimeIST(log.createdAt)}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
           </CardContent>

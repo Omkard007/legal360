@@ -35,6 +35,9 @@ export function AdminUsersTable({
   const router = useRouter();
   const [search, setSearch] = useState(initialSearch ?? "");
   const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 15;
   const [confirmTarget, setConfirmTarget] = useState<{
     user: AdminUserRow;
     nextStatus: AccountStatus;
@@ -47,8 +50,16 @@ export function AdminUsersTable({
       u.fullName.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase());
     const matchesRole = !roleFilter || u.role === roleFilter;
-    return matchesSearch && matchesRole;
+    const matchesStatus = !statusFilter || u.accountStatus === statusFilter;
+    return matchesSearch && matchesRole && matchesStatus;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginated = filtered.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
 
   async function handleStatusChange() {
     if (!confirmTarget) return;
@@ -85,7 +96,10 @@ export function AdminUsersTable({
           <Search className="w-4 h-4 text-ink-muted absolute left-3 top-3" />
           <Input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setSearch(e.target.value);
+            }}
             placeholder="Filter by name or email..."
             className="pl-9"
           />
@@ -93,13 +107,30 @@ export function AdminUsersTable({
         <select
           aria-label="Filter by role"
           value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="h-10 rounded-[10px] border border-line bg-white px-3 text-sm sm:w-48"
+          onChange={(e) => {
+            setPage(1);
+            setRoleFilter(e.target.value);
+          }}
+          className="h-10 rounded-[10px] border border-line bg-white px-3 text-sm sm:w-44"
         >
           <option value="">All Roles</option>
           <option value="ADVOCATE">Advocate</option>
           <option value="CLIENT">Client</option>
           <option value="ADMIN">Admin</option>
+        </select>
+        <select
+          aria-label="Filter by account status"
+          value={statusFilter}
+          onChange={(e) => {
+            setPage(1);
+            setStatusFilter(e.target.value);
+          }}
+          className="h-10 rounded-[10px] border border-line bg-white px-3 text-sm sm:w-44"
+        >
+          <option value="">All Statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="SUSPENDED">Suspended</option>
+          <option value="DEACTIVATED">Deactivated</option>
         </select>
       </div>
 
@@ -123,7 +154,7 @@ export function AdminUsersTable({
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filtered.map((u) => (
+                {paginated.map((u) => (
                   <tr key={u.id} className="hover:bg-paper/50">
                     <td className="py-3.5 px-4">
                       <Link
@@ -189,6 +220,31 @@ export function AdminUsersTable({
               </tbody>
             </table>
           </CardContent>
+          <div className="px-4 py-3 border-t border-line bg-paper/50 flex items-center justify-between text-xs text-ink-muted">
+            <span>
+              Page {safePage} of {totalPages} ({filtered.length} users)
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
         </Card>
       )}
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  Archive,
   CalendarPlus,
   Download,
   FileSearch,
@@ -42,6 +43,7 @@ import { ConfirmDialog } from "@/components/shared/ai-disclaimer-banner";
 import { DocumentUploader } from "@/components/documents/document-uploader";
 import { formatDateIST, formatDateTimeIST } from "@/lib/utils/date";
 import {
+  CASE_STATUS_LABELS,
   CASE_TYPE_LABELS,
   DOCUMENT_CATEGORY_LABELS,
   type CasePriority,
@@ -189,9 +191,48 @@ export function CaseDetailWorkspace({
   const [tCat, setTCat] = useState<TimelineEventCategory>("GENERAL");
   const [tVisible, setTVisible] = useState(false);
 
-  // Delete confirmation
+  // Delete / Archive confirmation
   const [deleteDocId, setDeleteDocId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
+  async function handleQuickStatusChange(nextStatus: CaseStatus) {
+    setUpdatingStatus(true);
+    try {
+      const res = await fetch(`/api/cases/${detail.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message ?? "Failed to update status.");
+      toast.success(`Case status updated to ${CASE_STATUS_LABELS[nextStatus]}.`);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Status update failed.");
+    } finally {
+      setUpdatingStatus(false);
+    }
+  }
+
+  async function handleArchiveCase() {
+    setArchiving(true);
+    try {
+      const res = await fetch(`/api/cases/${detail.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to archive case.");
+      toast.success("Case archived.");
+      setArchiveOpen(false);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Archive failed.");
+    } finally {
+      setArchiving(false);
+    }
+  }
 
   async function handleAssignClient() {
     if (!selectedClientToAssign) return;
@@ -364,6 +405,21 @@ export function CaseDetailWorkspace({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <select
+              aria-label="Update case status"
+              value={detail.status}
+              disabled={updatingStatus}
+              onChange={(e) =>
+                handleQuickStatusChange(e.target.value as CaseStatus)
+              }
+              className="h-8 rounded-[10px] border border-line bg-white px-2.5 text-xs font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-coral"
+            >
+              {Object.entries(CASE_STATUS_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
             <Button
               type="button"
               variant="secondary"
@@ -379,6 +435,18 @@ export function CaseDetailWorkspace({
                 <span>Edit Case</span>
               </Link>
             </Button>
+            {detail.status !== "ARCHIVED" && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-coral-ink"
+                onClick={() => setArchiveOpen(true)}
+              >
+                <Archive className="w-4 h-4" />
+                <span>Archive</span>
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -1116,6 +1184,17 @@ export function CaseDetailWorkspace({
         destructive
         loading={deleting}
         onConfirm={handleDeleteDocument}
+      />
+
+      <ConfirmDialog
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        title="Archive Legal Case"
+        description={`Archiving "${detail.title}" moves its status to Archived while preserving all documents, hearings, timelines, and audit logs.`}
+        confirmLabel="Archive Case"
+        destructive
+        loading={archiving}
+        onConfirm={handleArchiveCase}
       />
     </div>
   );
