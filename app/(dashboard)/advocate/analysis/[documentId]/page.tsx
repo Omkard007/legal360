@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePortalPageUser } from "@/lib/auth/page-guard";
 import { getAdvocateDocumentAnalysisDetail } from "@/services/analysis/analysis.service";
 import { createSignedDocumentUrl } from "@/lib/storage/supabase";
-import { isSupabaseConfigured } from "@/lib/utils/env";
+import { isGeminiConfigured, isSupabaseConfigured } from "@/lib/utils/env";
 import type { LegalDocumentAnalysis } from "@/lib/validation/analysis";
 import { PageHeader } from "@/components/shared/page-header";
 import { SplitAnalysisWorkspace } from "@/components/analysis/split-analysis-workspace";
@@ -53,6 +53,7 @@ export default async function AdvocateAnalysisDocumentPage({
           case: doc.case,
         }}
         signedPreviewUrl={signedPreviewUrl}
+        geminiConfigured={isGeminiConfigured()}
         initialExtractedText={detail.extractedText}
         initialAnalysis={
           doc.analysis

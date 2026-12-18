@@ -49,10 +49,29 @@ async function main() {
       throw new Error("Administrator full name is required.");
     }
 
+    const normalizedEmail = email.toLowerCase();
+
+    const [existingByClerk, existingByEmail] = await Promise.all([
+      prisma.user.findUnique({ where: { clerkId } }),
+      prisma.user.findUnique({ where: { email: normalizedEmail } }),
+    ]);
+
+    if (existingByEmail && existingByEmail.clerkId !== clerkId) {
+      throw new Error(
+        `Email "${normalizedEmail}" is already associated with a different Clerk ID (${existingByEmail.clerkId}). Refusing to transfer account ownership.`
+      );
+    }
+
+    if (existingByClerk && existingByClerk.email !== normalizedEmail) {
+      throw new Error(
+        `Clerk ID "${clerkId}" is already registered with a different email (${existingByClerk.email}). Supply the matching email to promote this account.`
+      );
+    }
+
     const user = await prisma.user.upsert({
       where: { clerkId },
       update: {
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         fullName,
         role: "ADMIN",
         accountStatus: "ACTIVE",
@@ -60,7 +79,7 @@ async function main() {
       },
       create: {
         clerkId,
-        email: email.toLowerCase(),
+        email: normalizedEmail,
         fullName,
         role: "ADMIN",
         accountStatus: "ACTIVE",

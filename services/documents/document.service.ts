@@ -66,6 +66,21 @@ export async function createAndUploadDocument(params: {
         },
       });
 
+      await tx.timelineEvent.create({
+        data: {
+          caseId: params.caseId,
+          createdBy: params.uploadedBy,
+          sourceDocumentId: created.id,
+          title: `Document Uploaded: ${params.originalFileName}`,
+          description: `${params.originalFileName} (${created.documentCode}) uploaded to private vault.`,
+          eventDate: new Date(),
+          category: "DOCUMENT",
+          sourceType: "MANUAL",
+          visibleToClient: false,
+          sourceReference: created.documentCode,
+        },
+      });
+
       return created;
     });
 
@@ -194,6 +209,63 @@ export async function extractDigitalPdfText(
   }
 }
 
+/**
+ * Persists browser-extracted OCR text securely (encrypted with AES-256-GCM)
+ * without invoking external AI analysis.
+ */
+export async function saveExtractedDocumentText(params: {
+  documentId: string;
+  advocateId: string;
+  extractedText: string;
+  pageCount?: number;
+}) {
+  const doc = await prisma.document.findFirst({
+    where: { id: params.documentId, deletedAt: null },
+    include: { case: true },
+  });
+
+  if (!doc || doc.case.advocateId !== params.advocateId) {
+    throw new AppError("Document not found or access denied.", 403, "FORBIDDEN");
+  }
+
+  if (!process.env.APP_ENCRYPTION_KEY?.trim()) {
+    throw new AppError(
+      "APP_ENCRYPTION_KEY must be configured to store encrypted extracted text.",
+      503,
+      "ENCRYPTION_NOT_CONFIGURED"
+    );
+  }
+
+  const encrypted = encryptSensitiveText(params.extractedText);
+
+  await prisma.$transaction([
+    prisma.document.update({
+      where: { id: doc.id },
+      data: {
+        processingStatus: "EXTRACTED",
+        ...(params.pageCount ? { pageCount: params.pageCount } : {}),
+      },
+    }),
+    prisma.documentAnalysis.upsert({
+      where: { documentId: doc.id },
+      update: {
+        extractedTextEncrypted: encrypted,
+        processingStatus: "EXTRACTED",
+        errorCode: null,
+        errorMessage: null,
+      },
+      create: {
+        documentId: doc.id,
+        extractedTextEncrypted: encrypted,
+        processingStatus: "EXTRACTED",
+        verificationStatus: "UNVERIFIED",
+      },
+    }),
+  ]);
+
+  return { saved: true, processingStatus: "EXTRACTED" as const };
+}
+
 export async function updateDocumentMetadata(params: {
   documentId: string;
   advocateId: string;
@@ -270,6 +342,20 @@ export async function shareDocumentWithClient(params: {
     },
     include: {
       document: { select: { originalFileName: true, caseId: true } },
+    },
+  });
+
+  await prisma.timelineEvent.create({
+    data: {
+      caseId: share.document.caseId,
+      createdBy: params.advocateId,
+      sourceDocumentId: params.documentId,
+      title: `Document Shared: ${share.document.originalFileName}`,
+      description: `Document "${share.document.originalFileName}" was shared with an assigned client.`,
+      eventDate: new Date(),
+      category: "DOCUMENT",
+      sourceType: "MANUAL",
+      visibleToClient: true,
     },
   });
 

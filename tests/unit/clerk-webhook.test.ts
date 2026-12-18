@@ -11,7 +11,7 @@ vi.mock("next/headers", () => ({
 
 const mockPrisma = {
   user: {
-    upsert: vi.fn(),
+    create: vi.fn(),
     findUnique: vi.fn(),
     update: vi.fn(),
   },
@@ -71,6 +71,17 @@ describe("Clerk Webhook Synchronization", () => {
   });
 
   it("handles user.created idempotently without assigning ADMIN role", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.create.mockResolvedValue({
+      id: "db_1",
+      clerkId: "user_abc",
+      email: "aarav@example.com",
+      fullName: "Aarav Mehta",
+      role: "CLIENT",
+      accountStatus: "ACTIVE",
+      onboardingCompleted: false,
+    });
+
     const body = JSON.stringify({
       type: "user.created",
       data: {
@@ -93,10 +104,9 @@ describe("Clerk Webhook Synchronization", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.user.upsert).toHaveBeenCalledWith(
+    expect(mockPrisma.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { clerkId: "user_abc" },
-        create: expect.objectContaining({
+        data: expect.objectContaining({
           clerkId: "user_abc",
           email: "aarav@example.com",
           fullName: "Aarav Mehta",
@@ -108,7 +118,46 @@ describe("Clerk Webhook Synchronization", () => {
     );
   });
 
+  it("returns 409 conflict when user.created email belongs to a different Clerk ID", async () => {
+    mockPrisma.user.findUnique
+      .mockResolvedValueOnce(null) // by clerkId
+      .mockResolvedValueOnce({ id: "db_existing", clerkId: "user_other" }); // by email
+
+    const body = JSON.stringify({
+      type: "user.created",
+      data: {
+        id: "user_new_collision",
+        first_name: "Collision",
+        last_name: "User",
+        primary_email_address_id: "em_1",
+        email_addresses: [{ id: "em_1", email_address: "shared@example.com" }],
+      },
+    });
+    signPayload(TEST_SECRET, body);
+
+    const { POST } = await import("@/app/api/webhooks/clerk/route");
+    const res = await POST(
+      new Request("http://localhost/api/webhooks/clerk", {
+        method: "POST",
+        body,
+      })
+    );
+
+    expect(res.status).toBe(409);
+    expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+
   it("handles Clerk Dashboard example user.created payload with empty email_addresses", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+    mockPrisma.user.create.mockResolvedValue({
+      id: "db_ex",
+      clerkId: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S",
+      email: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S@placeholder.clerk.local",
+      fullName: "John Doe",
+      role: "CLIENT",
+      accountStatus: "ACTIVE",
+    });
+
     const body = JSON.stringify({
       type: "user.created",
       data: {
@@ -130,12 +179,11 @@ describe("Clerk Webhook Synchronization", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.user.upsert).toHaveBeenCalledWith(
+    expect(mockPrisma.user.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { clerkId: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S" },
-        create: expect.objectContaining({
+        data: expect.objectContaining({
           clerkId: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S",
-          email: "user_2g7np7Hrk0SN6kj5EDMLDaKNL0S@placeholder.clerk.local",
+          email: "user_2g7np7hrk0sn6kj5edmldaknl0s@placeholder.clerk.local",
           fullName: "John Doe",
           role: "CLIENT",
           accountStatus: "ACTIVE",
@@ -145,15 +193,26 @@ describe("Clerk Webhook Synchronization", () => {
   });
 
   it("handles user.updated without overwriting existing role or onboarding status", async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({
+    mockPrisma.user.findUnique
+      .mockResolvedValueOnce({
+        id: "db_u1",
+        clerkId: "user_adv",
+        email: "old@example.com",
+        fullName: "Adv. Priya Rao",
+        imageUrl: null,
+        role: "ADVOCATE",
+        accountStatus: "ACTIVE",
+        onboardingCompleted: true,
+      })
+      .mockResolvedValueOnce(null); // email availability check
+
+    mockPrisma.user.update.mockResolvedValue({
       id: "db_u1",
       clerkId: "user_adv",
-      email: "old@example.com",
+      email: "new@example.com",
       fullName: "Adv. Priya Rao",
-      imageUrl: null,
+      imageUrl: "https://img.example/new.png",
       role: "ADVOCATE",
-      accountStatus: "ACTIVE",
-      onboardingCompleted: true,
     });
 
     const body = JSON.stringify({
@@ -176,14 +235,16 @@ describe("Clerk Webhook Synchronization", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(mockPrisma.user.update).toHaveBeenCalledWith({
-      where: { id: "db_u1" },
-      data: {
-        email: "new@example.com",
-        fullName: "Adv. Priya Rao",
-        imageUrl: "https://img.example/new.png",
-      },
-    });
+    expect(mockPrisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "db_u1" },
+        data: {
+          email: "new@example.com",
+          fullName: "Adv. Priya Rao",
+          imageUrl: "https://img.example/new.png",
+        },
+      })
+    );
   });
 
   it("deactivates user on user.deleted and ignores duplicate delivery", async () => {

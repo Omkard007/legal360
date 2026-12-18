@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { Webhook } from "svix";
 import { prisma } from "@/lib/db/prisma";
 import { recordAuditLog } from "@/lib/auth/audit";
+import { syncClerkUserIdentity } from "@/lib/auth/user-sync";
 
 interface ClerkWebhookEmail {
   id: string;
@@ -43,7 +44,8 @@ function deriveFullName(
 
 /**
  * Verified Clerk webhook endpoint using Svix signature validation against raw request body.
- * Operations are idempotent and never overwrite existing roles, permissions, or approval status.
+ * Uses shared syncClerkUserIdentity to remain idempotent, preserve roles/approval status,
+ * and reject email-to-different-ClerkId collisions without transferring account ownership.
  */
 export async function POST(req: Request) {
   const signingSecret = process.env.CLERK_WEBHOOK_SIGNING_SECRET?.trim();
@@ -92,86 +94,38 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (event.type === "user.created") {
+    if (event.type === "user.created" || event.type === "user.updated") {
+      const normalizedEmail = extractPrimaryEmail(
+        event.data.email_addresses,
+        event.data.primary_email_address_id
+      );
       const resolvedEmail =
-        extractPrimaryEmail(
-          event.data.email_addresses,
-          event.data.primary_email_address_id
-        ) ?? `${clerkId}@placeholder.clerk.local`;
-
+        normalizedEmail ?? `${clerkId}@placeholder.clerk.local`;
       const fullName = deriveFullName(
         event.data.first_name,
         event.data.last_name,
         resolvedEmail
       );
 
-      // Idempotent upsert: preserves existing role, accountStatus, and approvalStatus
-      await prisma.user.upsert({
-        where: { clerkId },
-        update: {
-          email: resolvedEmail,
-          imageUrl: event.data.image_url ?? undefined,
-        },
-        create: {
-          clerkId,
-          email: resolvedEmail,
-          fullName,
-          imageUrl: event.data.image_url ?? null,
-          role: "CLIENT",
-          accountStatus: "ACTIVE",
-          onboardingCompleted: false,
-        },
-      });
-    } else if (event.type === "user.updated") {
-      const normalizedEmail = extractPrimaryEmail(
-        event.data.email_addresses,
-        event.data.primary_email_address_id
-      );
-
-      const existing = await prisma.user.findUnique({
-        where: { clerkId },
+      const result = await syncClerkUserIdentity({
+        clerkId,
+        email: resolvedEmail,
+        fullName,
+        imageUrl: event.data.image_url,
+        updateIdentityOnMatch: event.type === "user.updated" || Boolean(normalizedEmail),
       });
 
-      if (existing) {
-        const nextEmail = normalizedEmail ?? existing.email;
-        const derivedName = deriveFullName(
-          event.data.first_name,
-          event.data.last_name,
-          nextEmail
+      if (result.status === "IDENTITY_CONFLICT") {
+        await recordAuditLog({
+          action: "CLERK_WEBHOOK_IDENTITY_CONFLICT",
+          resourceType: "User",
+          resourceId: clerkId,
+          metadata: { eventType: event.type },
+        });
+        return NextResponse.json(
+          { error: result.message, code: "ACCOUNT_IDENTITY_CONFLICT" },
+          { status: 409 }
         );
-
-        // Synchronize identity-related fields only; NEVER overwrite role or approval status
-        await prisma.user.update({
-          where: { id: existing.id },
-          data: {
-            email: nextEmail,
-            fullName: existing.onboardingCompleted ? existing.fullName : derivedName,
-            imageUrl:
-              event.data.image_url !== undefined
-                ? event.data.image_url
-                : existing.imageUrl,
-          },
-        });
-      } else {
-        const fallbackEmail =
-          normalizedEmail ?? `${clerkId}@placeholder.clerk.local`;
-        await prisma.user.upsert({
-          where: { clerkId },
-          update: {},
-          create: {
-            clerkId,
-            email: fallbackEmail,
-            fullName: deriveFullName(
-              event.data.first_name,
-              event.data.last_name,
-              fallbackEmail
-            ),
-            imageUrl: event.data.image_url ?? null,
-            role: "CLIENT",
-            accountStatus: "ACTIVE",
-            onboardingCompleted: false,
-          },
-        });
       }
     } else if (event.type === "user.deleted") {
       const existing = await prisma.user.findUnique({ where: { clerkId } });

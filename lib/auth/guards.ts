@@ -4,43 +4,50 @@ import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/utils/api-response";
 import { isClerkConfigured, isDatabaseConfigured } from "@/lib/utils/env";
+import {
+  AUTH_USER_INCLUDE,
+  syncClerkUserIdentity,
+} from "@/lib/auth/user-sync";
 import type { AuthContextUser } from "@/types";
 
-const USER_INCLUDE = {
-  advocateProfile: {
-    select: {
-      id: true,
-      barCouncilNumber: true,
-      practiceArea: true,
-      experience: true,
-      contactInformation: true,
-      officeAddress: true,
-      approvalStatus: true,
-      rejectionReason: true,
-    },
-  },
-  clientProfile: {
-    select: {
-      id: true,
-      contactInformation: true,
-      address: true,
-    },
-  },
-} as const;
+export type AuthConfigErrorReason =
+  | "AUTH_NOT_CONFIGURED"
+  | "DATABASE_NOT_CONFIGURED"
+  | "DATABASE_UNAVAILABLE"
+  | "IDENTITY_CONFLICT"
+  | "MISSING_USER_SYNC"
+  | "UNEXPECTED_ERROR";
 
 export type AuthSessionState =
   | { status: "UNAUTHENTICATED" }
   | {
       status: "CONFIG_ERROR";
-      reason: "AUTH_NOT_CONFIGURED" | "DATABASE_NOT_CONFIGURED" | "DATABASE_ERROR";
+      reason: AuthConfigErrorReason;
       message: string;
     }
   | { status: "AUTHENTICATED"; user: AuthContextUser };
 
+function isDatabaseConnectivityError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String((err as { code: unknown }).code) : "";
+  const name = "name" in err ? String((err as { name: unknown }).name) : "";
+  const msg = err instanceof Error ? err.message.toLowerCase() : "";
+  return (
+    code === "P1001" ||
+    code === "P1002" ||
+    code === "P1003" ||
+    code === "P1017" ||
+    name === "PrismaClientInitializationError" ||
+    msg.includes("can't reach database server") ||
+    msg.includes("econnrefused") ||
+    msg.includes("etimedout")
+  );
+}
+
 /**
  * Resolves Clerk authentication and MySQL user state explicitly, distinguishing
- * unauthenticated visitors from database configuration/migration issues so auth
- * pages never enter a /sign-in <-> /onboarding redirect loop.
+ * unauthenticated visitors, database connectivity failures, identity conflicts,
+ * missing user sync, and unexpected errors so auth pages never loop.
  */
 export async function getAuthSessionState(): Promise<AuthSessionState> {
   if (!isClerkConfigured()) {
@@ -69,14 +76,14 @@ export async function getAuthSessionState(): Promise<AuthSessionState> {
   try {
     const existing = await prisma.user.findUnique({
       where: { clerkId: clerkUserId },
-      include: USER_INCLUDE,
+      include: AUTH_USER_INCLUDE,
     });
 
     if (existing) {
       return { status: "AUTHENTICATED", user: existing };
     }
 
-    // Fallback provisioning if Clerk webhook hasn't arrived yet
+    // Fallback synchronization if Clerk webhook hasn't arrived yet
     const clerkUser = await currentUser();
     if (!clerkUser) {
       return { status: "UNAUTHENTICATED" };
@@ -90,8 +97,9 @@ export async function getAuthSessionState(): Promise<AuthSessionState> {
     if (!primaryEmail) {
       return {
         status: "CONFIG_ERROR",
-        reason: "DATABASE_ERROR",
-        message: "Your Clerk account does not have a verified primary email address.",
+        reason: "MISSING_USER_SYNC",
+        message:
+          "Your signed-in Clerk account does not have a verified primary email address required for user synchronization.",
       };
     }
 
@@ -101,40 +109,50 @@ export async function getAuthSessionState(): Promise<AuthSessionState> {
       normalizedEmail.split("@")[0] ||
       "Legal360 User";
 
-    // Idempotent creation: never overwrite existing role or approval status
-    const createdOrFound = await prisma.user.upsert({
-      where: { clerkId: clerkUserId },
-      update: {},
-      create: {
-        clerkId: clerkUserId,
-        email: normalizedEmail,
-        fullName,
-        imageUrl: clerkUser.imageUrl ?? null,
-        role: "CLIENT",
-        accountStatus: "ACTIVE",
-        onboardingCompleted: false,
-      },
-      include: USER_INCLUDE,
+    const syncResult = await syncClerkUserIdentity({
+      clerkId: clerkUserId,
+      email: normalizedEmail,
+      fullName,
+      imageUrl: clerkUser.imageUrl ?? null,
+      updateIdentityOnMatch: false,
     });
 
-    return { status: "AUTHENTICATED", user: createdOrFound };
+    if (syncResult.status === "IDENTITY_CONFLICT") {
+      return {
+        status: "CONFIG_ERROR",
+        reason: "IDENTITY_CONFLICT",
+        message: syncResult.message,
+      };
+    }
+
+    return { status: "AUTHENTICATED", user: syncResult.user };
   } catch (err) {
     console.error(
       "[Legal360 Auth/DB Sync Error]",
-      err instanceof Error ? err.message : "Unknown database error"
+      err instanceof Error ? err.message : "Unknown error"
     );
+
+    if (isDatabaseConnectivityError(err)) {
+      return {
+        status: "CONFIG_ERROR",
+        reason: "DATABASE_UNAVAILABLE",
+        message:
+          "Unable to reach the MySQL database server. Verify DATABASE_URL and database availability.",
+      };
+    }
+
     return {
       status: "CONFIG_ERROR",
-      reason: "DATABASE_ERROR",
+      reason: "UNEXPECTED_ERROR",
       message:
-        "Signed in with Clerk, but could not query the MySQL database. Verify DATABASE_URL is reachable and Prisma migrations (npx prisma migrate deploy) have been applied.",
+        "An unexpected error occurred while synchronizing your account. Please retry or contact an administrator.",
     };
   }
 }
 
 /**
  * Resolves the authenticated Clerk user against MySQL.
- * Returns null if unauthenticated or if DB/Clerk is unavailable.
+ * Returns null if unauthenticated or if DB/Clerk sync fails.
  */
 export async function getSessionUserOrNull(): Promise<AuthContextUser | null> {
   const state = await getAuthSessionState();
@@ -145,26 +163,26 @@ export async function getSessionUserOrNull(): Promise<AuthContextUser | null> {
  * Requires an authenticated Clerk session and resolved MySQL user record.
  */
 export async function requireAuth(): Promise<AuthContextUser> {
-  if (!isClerkConfigured()) {
-    throw new AppError(
-      "Authentication service is not configured.",
-      503,
-      "AUTH_NOT_CONFIGURED"
-    );
-  }
-  if (!isDatabaseConfigured()) {
-    throw new AppError(
-      "Database connection is not configured.",
-      503,
-      "DATABASE_NOT_CONFIGURED"
-    );
-  }
-
-  const user = await getSessionUserOrNull();
-  if (!user) {
+  const state = await getAuthSessionState();
+  if (state.status === "UNAUTHENTICATED") {
     throw new AppError("Authentication required.", 401, "UNAUTHORIZED");
   }
-  return user;
+  if (state.status === "CONFIG_ERROR") {
+    const statusMap: Record<AuthConfigErrorReason, number> = {
+      AUTH_NOT_CONFIGURED: 503,
+      DATABASE_NOT_CONFIGURED: 503,
+      DATABASE_UNAVAILABLE: 503,
+      IDENTITY_CONFLICT: 409,
+      MISSING_USER_SYNC: 422,
+      UNEXPECTED_ERROR: 500,
+    };
+    throw new AppError(
+      state.message,
+      statusMap[state.reason],
+      state.reason
+    );
+  }
+  return state.user;
 }
 
 /**

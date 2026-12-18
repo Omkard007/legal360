@@ -57,6 +57,8 @@ export function LegalSearchWorkspace({
   const [results, setResults] = useState<SearchResultItem[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const [selectedSourceCaseId, setSelectedSourceCaseId] = useState(
     cases[0]?.id ?? ""
@@ -87,16 +89,30 @@ export function LegalSearchWorkspace({
       if (!res.ok) return;
       const json = await res.json();
       setResults(json?.data?.results ?? []);
+      setPage(1);
     } finally {
       setSearching(false);
     }
   }, [query, caseType, caseStatus, courtName, documentCategory, dateFrom, dateTo]);
 
   useEffect(() => {
-    if (initialQuery.trim()) {
-      runSearch();
+    if (!query.trim()) {
+      setResults([]);
+      setHasSearched(false);
+      return;
     }
-  }, [initialQuery, runSearch]);
+    const timer = setTimeout(() => {
+      runSearch();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, caseType, caseStatus, courtName, documentCategory, dateFrom, dateTo, runSearch]);
+
+  const totalPages = Math.max(1, Math.ceil(results.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedResults = results.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
 
   async function handleFindSimilar() {
     if (!selectedSourceCaseId) return;
@@ -229,7 +245,8 @@ export function LegalSearchWorkspace({
               description="Try broader keywords or adjust the active filters."
             />
           ) : (
-            results.map((res) => (
+            <>
+              {paginatedResults.map((res) => (
               <Card key={res.id}>
                 <CardContent className="p-5 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -275,7 +292,35 @@ export function LegalSearchWorkspace({
                   )}
                 </CardContent>
               </Card>
-            ))
+              ))}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between pt-2 text-xs text-ink-muted">
+                  <span>
+                    Page {safePage} of {totalPages} ({results.length} results)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={safePage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 

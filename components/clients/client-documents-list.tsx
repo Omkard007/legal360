@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Download, Eye, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -62,9 +63,12 @@ export function ClientDocumentsList({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-bold text-sm text-ink">
+                  <Link
+                    href={`/client/documents/${doc.id}`}
+                    className="font-bold text-sm text-ink hover:text-coral-ink"
+                  >
                     {doc.originalFileName}
-                  </p>
+                  </Link>
                   <Badge variant="default">
                     {DOCUMENT_CATEGORY_LABELS[doc.category]}
                   </Badge>

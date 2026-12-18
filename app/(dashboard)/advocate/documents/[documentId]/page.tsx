@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DOCUMENT_CATEGORY_LABELS } from "@/types";
 import { formatDateTimeIST } from "@/lib/utils/date";
+import { DocumentRenameCard } from "@/components/documents/document-rename-card";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +122,11 @@ export default async function AdvocateDocumentDetailPage({
               <p className="text-xs font-mono text-ink-muted">ACTIVE CLIENT SHARES</p>
               <p className="text-ink">{doc.shares.length}</p>
             </div>
+            <DocumentRenameCard
+              documentId={doc.id}
+              initialFileName={doc.originalFileName}
+              initialCategory={doc.category}
+            />
           </CardContent>
         </Card>
       </div>

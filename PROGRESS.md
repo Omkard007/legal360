@@ -36,7 +36,7 @@
 ## Phase 6 — Document Management & Private Storage
 - [x] Implement Supabase private storage wrapper & file signature/MIME/size validator
 - [x] Implement document API routes (`/api/documents`, `/api/documents/[documentId]`, `/download`, `/share`)
-- [x] Build Advocate Document pages (`/advocate/documents`, `/[documentId]`) & Client Documents page (`/client/documents`)
+- [x] Build Advocate Document pages (`/advocate/documents`, `/[documentId]`) & Client Documents pages (`/client/documents`, `/client/documents/[documentId]`)
 
 ## Phase 7 — AI Document Intelligence & OCR
 - [x] Implement `unpdf` digital PDF extractor + PDF.js & Tesseract.js browser OCR worker pipeline
@@ -54,7 +54,7 @@
 ## Phase 9 — Testing & Optimization
 - [x] Write unit & integration tests (authorization, RBAC, file validation, AI schema validation, encryption, search)
 - [x] Write Playwright E2E smoke tests for public pages & route protection
-- [x] Run TypeScript check, unit tests & Next.js production build
+- [x] Run TypeScript check (`tsc --noEmit`) and unit/security test suite (`vitest run` — 36/36 passing)
 
 ## Phase 10 — Documentation & Final Polish
 - [x] Create optional development-only seed script (`prisma/seed.ts`)

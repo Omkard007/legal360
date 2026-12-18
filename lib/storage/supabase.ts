@@ -15,9 +15,21 @@ function getSupabaseAdminClient(): {
     );
   }
 
+  const rawUrl = process.env.SUPABASE_URL!.trim().replace(/^["']|["']$/g, "");
+  let normalizedUrl = rawUrl;
+  try {
+    normalizedUrl = new URL(rawUrl).origin;
+  } catch {
+    throw new AppError(
+      "SUPABASE_URL is invalid. Use your Supabase Project URL (https://<project-ref>.supabase.co).",
+      503,
+      "STORAGE_INVALID_URL"
+    );
+  }
+
   const client = createClient(
-    process.env.SUPABASE_URL!.trim(),
-    process.env.SUPABASE_SERVICE_ROLE_KEY!.trim(),
+    normalizedUrl,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!.trim().replace(/^["']|["']$/g, ""),
     {
       auth: {
         persistSession: false,
@@ -28,7 +40,7 @@ function getSupabaseAdminClient(): {
 
   return {
     client,
-    bucket: process.env.SUPABASE_STORAGE_BUCKET!.trim(),
+    bucket: process.env.SUPABASE_STORAGE_BUCKET!.trim().replace(/^["']|["']$/g, ""),
   };
 }
 
@@ -52,7 +64,7 @@ export async function uploadPrivateDocument(params: {
   if (error) {
     console.error("[Legal360 Storage Upload Error]", error.message);
     throw new AppError(
-      "Failed to store document in private storage.",
+      `Failed to store document in private storage: ${error.message}`,
       502,
       "STORAGE_UPLOAD_FAILED"
     );

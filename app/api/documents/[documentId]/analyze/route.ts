@@ -3,7 +3,10 @@ import { requireApprovedAdvocate } from "@/lib/auth/guards";
 import { AppError, handleApiError, ok } from "@/lib/utils/api-response";
 import { checkRateLimit } from "@/lib/utils/rate-limit";
 import { analyzeDocumentRequestSchema } from "@/lib/validation/analysis";
-import { extractDigitalPdfText } from "@/services/documents/document.service";
+import {
+  extractDigitalPdfText,
+  saveExtractedDocumentText,
+} from "@/services/documents/document.service";
 import { runDocumentAiAnalysis } from "@/services/analysis/analysis.service";
 
 interface RouteContext {
@@ -13,6 +16,11 @@ interface RouteContext {
 const triggerSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("EXTRACT_PDF"),
+  }),
+  z.object({
+    action: z.literal("SAVE_EXTRACTED_TEXT"),
+    extractedText: analyzeDocumentRequestSchema.shape.extractedText,
+    pageCount: analyzeDocumentRequestSchema.shape.pageCount,
   }),
   z.object({
     action: z.literal("ANALYZE_TEXT"),
@@ -41,6 +49,16 @@ export async function POST(req: Request, context: RouteContext) {
     if (parsed.action === "EXTRACT_PDF") {
       const extraction = await extractDigitalPdfText(documentId);
       return ok(extraction);
+    }
+
+    if (parsed.action === "SAVE_EXTRACTED_TEXT") {
+      const saved = await saveExtractedDocumentText({
+        documentId,
+        advocateId: advocate.id,
+        extractedText: parsed.extractedText,
+        pageCount: parsed.pageCount,
+      });
+      return ok(saved);
     }
 
     const analysis = await runDocumentAiAnalysis({

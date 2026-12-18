@@ -119,6 +119,22 @@ export async function createHearing(
       },
     });
 
+    await tx.timelineEvent.create({
+      data: {
+        caseId: input.caseId,
+        createdBy: advocateId,
+        title: `Hearing Scheduled: ${input.purpose}`,
+        description: `Scheduled at ${input.courtName} on ${parsedDate.toLocaleDateString(
+          "en-IN",
+          { timeZone: "Asia/Kolkata" }
+        )}.`,
+        eventDate: parsedDate,
+        category: "HEARING",
+        sourceType: "MANUAL",
+        visibleToClient: input.visibleToClient,
+      },
+    });
+
     if (input.createReminder) {
       await tx.reminder.create({
         data: {
@@ -202,7 +218,7 @@ export async function updateHearing(
     }
   }
 
-  return prisma.hearing.update({
+  const updated = await prisma.hearing.update({
     where: { id: hearingId },
     data: {
       ...(input.courtName !== undefined ? { courtName: input.courtName } : {}),
@@ -220,6 +236,23 @@ export async function updateHearing(
       notesEncrypted,
     },
   });
+
+  if (input.status === "COMPLETED" && existing.status !== "COMPLETED") {
+    await prisma.timelineEvent.create({
+      data: {
+        caseId: existing.caseId,
+        createdBy: advocateId,
+        title: `Hearing Completed: ${existing.purpose}`,
+        description: `Hearing at ${existing.courtName} marked completed.`,
+        eventDate: existing.hearingDate,
+        category: "HEARING",
+        sourceType: "MANUAL",
+        visibleToClient: existing.visibleToClient,
+      },
+    });
+  }
+
+  return updated;
 }
 
 export async function deleteHearing(hearingId: string, advocateId: string) {

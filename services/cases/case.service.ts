@@ -74,20 +74,18 @@ export async function createCaseRecord(
       },
     });
 
-    if (c.filingDate) {
-      await tx.timelineEvent.create({
-        data: {
-          caseId: c.id,
-          createdBy: advocateId,
-          title: "Case Filed",
-          description: `Case ${c.caseCode} filed before ${c.courtName}.`,
-          eventDate: c.filingDate,
-          category: "FILING",
-          sourceType: "MANUAL",
-          visibleToClient: true,
-        },
-      });
-    }
+    await tx.timelineEvent.create({
+      data: {
+        caseId: c.id,
+        createdBy: advocateId,
+        title: c.filingDate ? "Case Filed" : "Case Created",
+        description: `Case ${c.caseCode} registered before ${c.courtName}.`,
+        eventDate: c.filingDate ?? new Date(),
+        category: c.filingDate ? "FILING" : "GENERAL",
+        sourceType: "MANUAL",
+        visibleToClient: true,
+      },
+    });
 
     return c;
   });
@@ -160,6 +158,37 @@ export async function updateCaseRecord(
         searchableContent: c.description,
       },
     });
+
+    if (input.status && input.status !== existing.status) {
+      await tx.timelineEvent.create({
+        data: {
+          caseId: c.id,
+          createdBy: advocateId,
+          title: `Case Status Updated: ${c.status}`,
+          description: `Case ${c.caseCode} status changed from ${existing.status} to ${c.status}.`,
+          eventDate: new Date(),
+          category: "GENERAL",
+          sourceType: "MANUAL",
+          visibleToClient: true,
+        },
+      });
+
+      const assignedClients = await tx.caseClient.findMany({
+        where: { caseId: c.id },
+        select: { clientUserId: true },
+      });
+      if (assignedClients.length > 0) {
+        await tx.notification.createMany({
+          data: assignedClients.map((cl) => ({
+            recipientId: cl.clientUserId,
+            type: "CASE_UPDATE",
+            title: `Case status updated (${c.caseCode})`,
+            message: `"${c.title}" status is now ${c.status}.`,
+            targetUrl: `/client/cases/${c.id}`,
+          })),
+        });
+      }
+    }
 
     return c;
   });
@@ -376,6 +405,19 @@ export async function assignClientToCase(params: {
       caseId: params.caseId,
       clientUserId: params.clientUserId,
       assignedBy: params.advocateId,
+    },
+  });
+
+  await prisma.timelineEvent.create({
+    data: {
+      caseId: caseRecord.id,
+      createdBy: params.advocateId,
+      title: "Client Assigned",
+      description: `${clientUser.fullName} was assigned to case ${caseRecord.caseCode}.`,
+      eventDate: new Date(),
+      category: "GENERAL",
+      sourceType: "MANUAL",
+      visibleToClient: false,
     },
   });
 

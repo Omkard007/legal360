@@ -42,6 +42,7 @@ interface SplitAnalysisProps {
     case: { id: string; caseCode: string; title: string };
   };
   signedPreviewUrl: string | null;
+  geminiConfigured?: boolean;
   initialExtractedText: string | null;
   initialAnalysis: {
     summary: string | null;
@@ -58,6 +59,7 @@ interface SplitAnalysisProps {
 export function SplitAnalysisWorkspace({
   document,
   signedPreviewUrl,
+  geminiConfigured = false,
   initialExtractedText,
   initialAnalysis,
 }: SplitAnalysisProps) {
@@ -143,9 +145,25 @@ export function SplitAnalysisWorkspace({
       });
 
       setExtractedText(result.text);
-      toast.success(
-        `OCR completed for ${result.pageCount} page(s). Review text and click Analyze Document.`
-      );
+
+      // Persist OCR text securely in encrypted storage
+      const saveRes = await fetch(`/api/documents/${document.id}/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SAVE_EXTRACTED_TEXT",
+          extractedText: result.text,
+          pageCount: result.pageCount,
+        }),
+      });
+      if (saveRes.ok) {
+        toast.success(`OCR completed and saved for ${result.pageCount} page(s).`);
+        router.refresh();
+      } else {
+        toast.success(
+          `OCR completed for ${result.pageCount} page(s). Review text below.`
+        );
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "OCR failed.");
     } finally {
@@ -154,6 +172,33 @@ export function SplitAnalysisWorkspace({
         setOcrProgress(null);
         setOcrPercent(0);
       }, 1000);
+    }
+  }
+
+  async function handleSaveExtractedText() {
+    if (extractedText.trim().length < 30) {
+      toast.error("Extracted text must be at least 30 characters.");
+      return;
+    }
+    setExtracting(true);
+    try {
+      const res = await fetch(`/api/documents/${document.id}/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SAVE_EXTRACTED_TEXT",
+          extractedText,
+          pageCount: document.pageCount ?? undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message ?? "Save failed.");
+      toast.success("Extracted text saved securely.");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save text.");
+    } finally {
+      setExtracting(false);
     }
   }
 
@@ -301,7 +346,9 @@ export function SplitAnalysisWorkspace({
             type="button"
             variant="primary"
             size="sm"
-            disabled={analyzing || extractedText.trim().length < 30}
+            disabled={
+              !geminiConfigured || analyzing || extractedText.trim().length < 30
+            }
             onClick={handleRunAiAnalysis}
           >
             {analyzing ? (
@@ -417,6 +464,17 @@ export function SplitAnalysisWorkspace({
                   placeholder="Extracted document text with [Page N] markers will appear here..."
                   className="font-mono text-xs leading-relaxed"
                 />
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={extracting || extractedText.trim().length < 30}
+                    onClick={handleSaveExtractedText}
+                  >
+                    Save Extracted Text
+                  </Button>
+                </div>
               </TabsContent>
             </Tabs>
           </CardContent>
@@ -452,16 +510,43 @@ export function SplitAnalysisWorkspace({
             )}
 
             {!effectiveStructured ? (
-              <div className="rounded-[12px] border border-dashed border-line bg-paper/60 p-8 text-center space-y-2">
-                <Sparkles className="w-7 h-7 text-coral-ink mx-auto" />
-                <p className="font-bold text-sm text-ink">
-                  No AI analysis generated yet
-                </p>
-                <p className="text-xs text-ink-soft max-w-sm mx-auto">
-                  Extract text from the PDF or run Browser OCR first, then click{" "}
-                  <strong>Analyze Document</strong> to generate a structured
-                  legal review.
-                </p>
+              <div className="space-y-4">
+                <div className="rounded-[12px] border border-dashed border-line bg-paper/60 p-6 text-center space-y-2">
+                  <Sparkles className="w-7 h-7 text-coral-ink mx-auto" />
+                  <p className="font-bold text-sm text-ink">
+                    {geminiConfigured
+                      ? "No AI analysis generated yet"
+                      : "AI Analysis Not Configured"}
+                  </p>
+                  <p className="text-xs text-ink-soft max-w-md mx-auto">
+                    {geminiConfigured
+                      ? "Extract text from the PDF or run Browser OCR first, then click Analyze Document to generate a structured legal review."
+                      : "Gemini AI integration is scheduled for the final sprint (GEMINI_API_KEY not configured). PDF text extraction and Browser OCR remain fully functional."}
+                  </p>
+                </div>
+
+                {!geminiConfigured && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    {[
+                      "Document Summary",
+                      "Document Classification",
+                      "Parties Involved",
+                      "Important Dates",
+                      "Legal Sections",
+                      "Key Findings",
+                      "Advocate Review",
+                      "Approved Client Summary",
+                    ].map((section) => (
+                      <div
+                        key={section}
+                        className="p-3 rounded-[10px] border border-line bg-paper/40 text-ink-muted flex items-center justify-between"
+                      >
+                        <span className="font-semibold text-ink">{section}</span>
+                        <span className="font-mono text-[10px]">Pending AI</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-5 text-sm">

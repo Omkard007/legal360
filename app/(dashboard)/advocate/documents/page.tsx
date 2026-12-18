@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
 import { requirePortalPageUser } from "@/lib/auth/page-guard";
+import { isSupabaseConfigured } from "@/lib/utils/env";
 import { PageHeader } from "@/components/shared/page-header";
 import { DocumentsManager } from "@/components/documents/documents-manager";
 
@@ -34,7 +35,11 @@ export default async function AdvocateDocumentsPage() {
         title="Legal Documents"
         description="Upload PDF, PNG, and JPEG filings to private storage, inspect metadata, and launch AI analysis."
       />
-      <DocumentsManager documents={documents} cases={cases} />
+      <DocumentsManager
+        documents={documents}
+        cases={cases}
+        storageConfigured={isSupabaseConfigured()}
+      />
     </div>
   );
 }

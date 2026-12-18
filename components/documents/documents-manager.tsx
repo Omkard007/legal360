@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Download, Eye, FileText, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, Download, Eye, FileText, Sparkles, Trash2 } from "lucide-react";
 import { DocumentUploader } from "@/components/documents/document-uploader";
 import {
   ProcessingStatusBadge,
@@ -41,13 +41,17 @@ interface DocRow {
 export function DocumentsManager({
   documents,
   cases,
+  storageConfigured = true,
 }: {
   documents: DocRow[];
   cases: Array<{ id: string; caseCode: string; title: string }>;
+  storageConfigured?: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -60,6 +64,13 @@ export function DocumentsManager({
     const matchesCat = !categoryFilter || d.category === categoryFilter;
     return matchesSearch && matchesCat;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginated = filtered.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
 
   async function handleDownload(id: string) {
     try {
@@ -92,7 +103,25 @@ export function DocumentsManager({
 
   return (
     <div className="space-y-6">
-      {cases.length > 0 && (
+      {!storageConfigured && (
+        <div
+          role="alert"
+          className="rounded-[12px] border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-950 flex items-start gap-3"
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold">Private Storage Configuration Required</p>
+            <p className="text-amber-900">
+              Configure <code className="font-mono">SUPABASE_URL</code>,{" "}
+              <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code>, and{" "}
+              <code className="font-mono">SUPABASE_STORAGE_BUCKET</code> to
+              enable private document uploads and signed downloads.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {cases.length > 0 && storageConfigured && (
         <DocumentUploader cases={cases} onUploaded={() => router.refresh()} />
       )}
 
@@ -104,14 +133,20 @@ export function DocumentsManager({
           <div className="flex flex-wrap gap-2">
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setSearch(e.target.value);
+              }}
               placeholder="Filter filename or code..."
               className="w-56"
             />
             <select
               aria-label="Filter by category"
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setCategoryFilter(e.target.value);
+              }}
               className="h-10 rounded-[10px] border border-line bg-white px-3 text-sm"
             >
               <option value="">All Categories</option>
@@ -136,7 +171,7 @@ export function DocumentsManager({
             />
           ) : (
             <div className="divide-y divide-line">
-              {filtered.map((doc) => (
+              {paginated.map((doc) => (
                 <div
                   key={doc.id}
                   className="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
@@ -208,6 +243,33 @@ export function DocumentsManager({
             </div>
           )}
         </CardContent>
+        {filtered.length > 0 && (
+          <div className="px-5 py-3 border-t border-line bg-paper/50 flex items-center justify-between text-xs text-ink-muted">
+            <span>
+              Page {safePage} of {totalPages} ({filtered.length} documents)
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       <ConfirmDialog

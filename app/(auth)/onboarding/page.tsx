@@ -21,18 +21,36 @@ export default async function OnboardingPage({
   }
 
   if (state.status === "CONFIG_ERROR") {
+    const titleMap = {
+      AUTH_NOT_CONFIGURED: "Authentication Setup Required",
+      DATABASE_NOT_CONFIGURED: "Database Configuration Required",
+      DATABASE_UNAVAILABLE: "Database Connectivity Issue",
+      IDENTITY_CONFLICT: "Account Identity Conflict",
+      MISSING_USER_SYNC: "User Synchronization Incomplete",
+      UNEXPECTED_ERROR: "Unexpected Account Sync Error",
+    } as const;
+
+    const headingMap = {
+      AUTH_NOT_CONFIGURED: "Clerk authentication is not configured",
+      DATABASE_NOT_CONFIGURED: "Database URL is not configured",
+      DATABASE_UNAVAILABLE: "Unable to connect to MySQL database",
+      IDENTITY_CONFLICT: "Email already associated with another Clerk account",
+      MISSING_USER_SYNC: "Unable to synchronize Clerk user profile",
+      UNEXPECTED_ERROR: "Unexpected server error during account sync",
+    } as const;
+
     return (
       <div className="w-full max-w-lg rounded-[18px] border border-line bg-card p-6 sm:p-8 shadow-window space-y-5">
         <div className="flex items-center justify-between border-b border-line pb-4">
           <div className="flex items-center gap-2 text-coral-ink font-bold text-sm">
             <AlertTriangle className="w-4 h-4" />
-            <span>Database Setup Required</span>
+            <span>{titleMap[state.reason]}</span>
           </div>
           <AccountSwitcher clerkEnabled={isClerkPublishableKeyConfigured()} />
         </div>
         <div className="space-y-2">
           <h2 className="text-xl font-extrabold text-ink">
-            Signed in, but user database is unavailable
+            {headingMap[state.reason]}
           </h2>
           <p className="text-sm text-ink-soft leading-relaxed">
             {state.message}
@@ -49,7 +67,7 @@ export default async function OnboardingPage({
             href="/onboarding"
             className="px-4 py-2 rounded-[10px] bg-ink text-paper text-sm font-bold hover:bg-ink-deep"
           >
-            Retry Connection
+            Retry
           </Link>
         </div>
       </div>
